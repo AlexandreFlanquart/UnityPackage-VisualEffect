@@ -108,6 +108,44 @@ imbibe le papier : de fines taches surgissent partout, grossissent et se rejoign
 
 ---
 
+## 🏠 Voir le personnage derrière un décor (2D, Y-sort)
+
+Quand le personnage passe derrière un bâtiment ou sous un pont, le décor s'efface. Deux rendus, pilotés par
+un seul `OcclusionRevealTarget` sur le personnage (un par scène). Il examine chaque frame une zone circulaire
+autour du corps (`Body Offset` au-dessus des pieds, `Radius`).
+
+**Convention requise** : le pivot de chaque sprite est son point de contact au sol, pieds du personnage compris
+(c'est aussi ce qu'exige le tri par Y). Un décor ne s'efface que si les pieds sont **derrière** sa base
+(`pieds.y > base.y`) : rien ne se passe quand le personnage est devant.
+
+| Rendu | Sur le décor | Coût |
+|---|---|---|
+| **Fondu global** : tout le décor devient semi-transparent | composant `OcclusionFader` + un profil `OcclusionFadeProfileSO` partagé | test rectangle/cercle par décor et par frame ; couleur du `SpriteRenderer`, matériau et batching inchangés |
+| **Trou doux** : un cercle au bord fondu creuse le décor autour du personnage | seulement un matériau avec le shader `MyUnityPackage/2D/Sprite Occlusion Reveal` (URP 2D) | 2 globales shader par frame, quel que soit le nombre de décors ; aucun script, SRP Batcher conservé |
+
+### Fondu global
+1. `Create → MyUnityPackage → Visual Effects → Occlusion Fade Profile` : `Faded Alpha`, durées d'entrée et de sortie.
+2. Ajouter `OcclusionFader` au décor (multi-sélection possible) : les `SpriteRenderer` de l'objet et de ses enfants
+   sont repris automatiquement. Assigner le profil.
+3. La base est la position du transform. Pour un décor en plusieurs morceaux, mettre le composant sur la racine,
+   placée au centre de l'empreinte au sol.
+
+Le déclenchement utilise les bounds des sprites, qui sont rectangulaires : sur un sprite très irrégulier, le fondu
+démarre un peu tôt. Réduire `Radius` si besoin. Les bounds sont calculées à l'activation, car le décor est supposé statique.
+
+### Trou doux
+1. Créer un matériau avec le shader `MyUnityPackage/2D/Sprite Occlusion Reveal` et l'assigner aux décors.
+   C'est une copie du Sprite-Lit-Default d'URP 17 : rendu identique quand le personnage est loin ou devant.
+2. Laisser `Push Shader Globals` coché sur `OcclusionRevealTarget`.
+3. Réglages du matériau : `Alpha In Hole`, `Hole Edge Softness` (largeur du bord fondu), `Depth Blend`
+   (distance derrière la base pour une ouverture complète : le trou s'ouvre progressivement, sans animation).
+
+Le shader lit la position de l'objet. Elle n'est fiable que si le sprite est SRP-batché, ce qui est le cas
+par défaut en URP 2D (Unity 6). Ne pas poser de `MaterialPropertyBlock` sur ces renderers : le repli en batching
+dynamique perdrait cette position. À vérifier au Frame Debugger.
+
+---
+
 ## 🧩 Module DOTween (optionnel)
 
 Si **DOTween** est installé, le define `DOTWEEN` est ajouté automatiquement et le module
