@@ -94,17 +94,17 @@ Composants `Update`-based pour le mouvement continu (là où un tween n'apporte 
 
 ---
 
-## 🧾 Révélation par morceaux (UI)
+## 🧾 Révélation à l'encre (UI)
 
-`UIPatchReveal` fait apparaître toute une hiérarchie UI (images, textes TMP…) par morceaux
-irréguliers qui surgissent dans le désordre jusqu'à découvrir le contenu entier. Sans DOTween.
+`UIPatchReveal` fait apparaître toute une hiérarchie UI (images, textes TMP…) comme de l'encre qui
+imbibe le papier : de fines taches surgissent partout, grossissent et se rejoignent jusqu'au contenu entier. Sans DOTween.
 
 - Le placer sur la **racine du contenu**, qui ne doit pas porter de `Graphic` elle-même.
 - `await reveal.Play(ct)` : masque le contenu puis le révèle en `Duration` secondes.
   `Stop()`, l'annulation ou la désactivation affichent tout immédiatement.
 - Fonctionnement : au premier `Play`, une `Image` + `Mask` utilisant le shader
   `MyUnityPackage/UI/PatchReveal` sont ajoutés à la racine et activés seulement pendant la révélation.
-- Réglages : `Duration`, `Patches Across` (taille des morceaux), `Curve`, `Random Order`, `Unscaled Time`.
+- Réglages : `Duration`, `Patches Across` (finesse du bruit), `Curve`, `Random Order`, `Unscaled Time`.
 
 ---
 

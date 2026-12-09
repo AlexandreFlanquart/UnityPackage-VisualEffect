@@ -7,8 +7,8 @@ Shader "MyUnityPackage/UI/PatchReveal"
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _Progress ("Progress", Range(0, 1)) = 1
-        _PatchCount ("Patch Count (x, y)", Vector) = (6, 8, 0, 0)
-        _Wobble ("Edge Wobble", Range(0, 1)) = 0.35
+        _PatchCount ("Noise Scale (x, y)", Vector) = (6, 8, 0, 0)
+        _Contrast ("Contrast", Range(1, 4)) = 2.2
         _Seed ("Seed", Float) = 0
 
         _StencilComp ("Stencil Comparison", Float) = 8
@@ -76,7 +76,7 @@ Shader "MyUnityPackage/UI/PatchReveal"
             fixed4 _Color;
             float4 _ClipRect;
             float4 _PatchCount;
-            float _Wobble;
+            float _Contrast;
             float _Seed;
             float _Progress;
 
@@ -98,27 +98,18 @@ Shader "MyUnityPackage/UI/PatchReveal"
                 return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
             }
 
-            // Reveal threshold of the irregular patch (Voronoi cell) containing p: each cell gets a random time.
-            float patchThreshold(float2 p)
+            // Fractal noise: fine specks at high octaves, larger blots at the first one, like ink soaking in.
+            float fbm(float2 p)
             {
-                float2 cell = floor(p);
-                float2 local = frac(p);
-                float best = 8.0;
-                float threshold = 0.0;
-                for (int y = -1; y <= 1; y++)
-                for (int x = -1; x <= 1; x++)
+                float sum = 0.0;
+                float amplitude = 0.5;
+                for (int i = 0; i < 4; i++)
                 {
-                    float2 neighbour = float2(x, y);
-                    float2 h = hash2(cell + neighbour);
-                    float2 diff = neighbour + h - local;
-                    float dist = dot(diff, diff);
-                    if (dist < best)
-                    {
-                        best = dist;
-                        threshold = frac(h.x * 7.13 + h.y * 3.71);
-                    }
+                    sum += valueNoise(p) * amplitude;
+                    p = p * 2.03 + 11.7;
+                    amplitude *= 0.5;
                 }
-                return threshold;
+                return sum / 0.9375;
             }
 
             v2f vert(appdata_t v)
@@ -135,12 +126,11 @@ Shader "MyUnityPackage/UI/PatchReveal"
 
             fixed4 frag(v2f IN) : SV_Target
             {
-                float2 p = IN.texcoord * _PatchCount.xy;
-                // Bends the cell borders so patches look torn rather than polygonal.
-                p += (float2(valueNoise(p * 2.0), valueNoise(p * 2.0 + 17.0)) - 0.5) * _Wobble * 2.0;
+                // fbm piles up around 0.5: stretch it so the revealed share follows _Progress evenly.
+                float threshold = saturate((fbm(IN.texcoord * _PatchCount.xy) - 0.5) * _Contrast + 0.5);
 
-                // Threshold in [0, 0.999]: progress 0 shows nothing, progress 1 shows everything.
-                clip(_Progress - patchThreshold(p) * 0.999 - 0.0005);
+                // Progress 0 shows nothing, progress 1 shows everything.
+                clip(_Progress - threshold * 0.999 - 0.0005);
 
                 #ifdef UNITY_UI_CLIP_RECT
                 clip(UnityGet2DClipping(IN.worldPosition.xy, _ClipRect) - 0.001);

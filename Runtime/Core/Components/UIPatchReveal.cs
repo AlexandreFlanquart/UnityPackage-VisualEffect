@@ -7,8 +7,8 @@ using UnityEngine.UI;
 namespace MyUnityPackage.VisualEffect
 {
     /// <summary>
-    /// Reveals a whole UI hierarchy (images, texts...) piece by piece: irregular patches appear in random
-    /// order all over the rect until the content is complete. Place it on the root of the content.
+    /// Reveals a whole UI hierarchy (images, texts...) like ink soaking into paper: fine specks appear all over
+    /// the rect, grow and merge until the content is complete. Place it on the root of the content.
     /// On first play, an Image + Mask using the "MyUnityPackage/UI/PatchReveal" shader is added to this
     /// GameObject and enabled only while revealing, so the root must not hold a Graphic of its own. No DOTween required.
     /// </summary>
@@ -25,12 +25,12 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("PatchReveal shader. Filled automatically; keep it assigned so builds include the shader.")]
         [SerializeField] private Shader _shader;
         [Tooltip("Time in seconds to go from nothing to the whole content.")]
-        [SerializeField, Min(0.05f)] private float _duration = 1.5f;
-        [Tooltip("Number of patches across the width; the height follows the rect aspect ratio.")]
-        [SerializeField, Min(1f)] private float _patchesAcross = 6f;
+        [SerializeField, Min(0.05f)] private float _duration = 1f;
+        [Tooltip("Noise size across the width: higher = finer specks. The height follows the rect aspect ratio.")]
+        [SerializeField, Min(1f)] private float _patchesAcross = 20f;
         [Tooltip("Revealed share of the content over normalized time.")]
-        [SerializeField] private AnimationCurve _curve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
-        [Tooltip("On: a new patch order each time. Off: always the same order.")]
+        [SerializeField] private AnimationCurve _curve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
+        [Tooltip("On: a new speck pattern each time. Off: always the same pattern.")]
         [SerializeField] private bool _randomOrder = true;
         [Tooltip("On: plays while Time.timeScale is 0 (paused game, menus).")]
         [SerializeField] private bool _unscaledTime = true;
