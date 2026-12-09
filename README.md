@@ -1,5 +1,16 @@
-# MYUNITYPACKAGE-NAME-UNITY
-Package for Unity.
+# UnityPackage-VisualEffect
+Unified visual effects library for Unity (UI, 2D, 3D): scale, rotate, move, fade, shake,
+scrolling backgrounds, parallax, UI patch reveal... Effects are reusable `ScriptableObject` presets with an
+awaitable API (`Awaitable`, Unity 6), playable by code, by id through a service, or from
+the inspector without code. See [Docs/Effects.md](Docs/Effects.md).
+
+## ⚙️ Requirements
+- **Unity 6000.0+**
+- **[DOTween](http://dotween.demigiant.com/) (free)** — optional. When present, the `DOTWEEN` define is added
+  automatically and the tween presets (Fade, Scale, Rotate, Move, Shake) become available.
+- **[UnityPackage-Toolkit](https://github.com/AlexandreFlanquart)** — required (ServiceLocator, MUPLogger).
+- **[FEEL](https://feel.moremountains.com/)** — optional. When present, the `MM_FEEL` define is added
+  automatically and the `FeelEffect` adapter exposes any `MMF_Player` as a package effect.
 
 <br>
 

@@ -1,0 +1,20 @@
+{
+    "name": "MyUnityPackage.VisualEffect.FEEL",
+    "rootNamespace": "MyUnityPackage.VisualEffect",
+    "references": [
+        "MyUnityPackage.VisualEffect",
+        "GUID:b54b67bb94f21ea4aa2feee402050eb2",
+        "MoreMountains.Feedbacks"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "MM_FEEL"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

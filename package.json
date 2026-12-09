@@ -2,7 +2,7 @@
   "name": "com.myunitypackage.visualeffect",
   "version": "1.0.0",
   "displayName": "UnityPackage-VisualEffect",
-  "description": "UnityPackage VisualEffect show multiple type of visual effects.",
+  "description": "Unified visual effects library (UI, 2D, 3D): ScriptableObject presets with an awaitable API, ambient effects, UI patch reveal, optional DOTween and FEEL modules.",
   "unity": "6000.0",
   "dependencies": {},
   "author": {
