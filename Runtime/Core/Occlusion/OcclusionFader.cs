@@ -9,7 +9,7 @@ namespace MyUnityPackage.VisualEffect
     /// Fades a whole static occluder (building, bridge...) while an <see cref="OcclusionRevealTarget"/> stands behind it.
     /// The target decides when; this component only owns the fade. The transform position is the occluder's base
     /// on the ground (sprite pivot at the ground contact point, as Y-sorting requires).
-    /// Works with any sprite material: the alpha goes through <see cref="SpriteRenderer.color"/>, so batching is kept.
+    /// Works with any sprite material: alpha and tint go through <see cref="SpriteRenderer.color"/>, so batching is kept.
     /// </summary>
     [DisallowMultipleComponent]
     public class OcclusionFader : MonoBehaviour
@@ -22,7 +22,7 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("Shared fade settings (alpha, durations).")]
         [SerializeField] private OcclusionFadeProfileSO _profile;
 
-        private float[] _opaqueAlphas;
+        private Color[] _originalColors;
         private float _fade; // 0 = opaque, 1 = faded
         private Coroutine _fadeRoutine;
 
@@ -41,9 +41,9 @@ namespace MyUnityPackage.VisualEffect
             if (_renderers == null || _renderers.Length == 0)
                 _renderers = GetComponentsInChildren<SpriteRenderer>(true);
 
-            _opaqueAlphas = new float[_renderers.Length];
+            _originalColors = new Color[_renderers.Length];
             for (int i = 0; i < _renderers.Length; i++)
-                _opaqueAlphas[i] = _renderers[i] ? _renderers[i].color.a : 1f;
+                _originalColors[i] = _renderers[i] ? _renderers[i].color : Color.white;
         }
 
         private void OnEnable()
@@ -70,7 +70,7 @@ namespace MyUnityPackage.VisualEffect
             }
             IsRevealed = false;
             _fade = 0f;
-            ApplyAlpha();
+            ApplyFade();
         }
 
         /// <summary>Starts fading out (true) or back to opaque (false).</summary>
@@ -89,22 +89,21 @@ namespace MyUnityPackage.VisualEffect
             {
                 float dt = _profile.UseUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
                 _fade = duration > 0f ? Mathf.MoveTowards(_fade, target, dt / duration) : target;
-                ApplyAlpha();
+                ApplyFade();
                 yield return null;
             }
             _fadeRoutine = null;
         }
 
-        private void ApplyAlpha()
+        private void ApplyFade()
         {
-            float multiplier = _profile ? Mathf.Lerp(1f, _profile.FadedAlpha, _fade) : 1f;
+            float alpha = _profile ? Mathf.Lerp(1f, _profile.FadedAlpha, _fade) : 1f;
+            Color tint = _profile ? Color.Lerp(Color.white, _profile.FadedTint, _fade) : Color.white;
+            tint.a = alpha;
             for (int i = 0; i < _renderers.Length; i++)
             {
                 SpriteRenderer spriteRenderer = _renderers[i];
-                if (!spriteRenderer) continue;
-                Color color = spriteRenderer.color;
-                color.a = _opaqueAlphas[i] * multiplier;
-                spriteRenderer.color = color;
+                if (spriteRenderer) spriteRenderer.color = _originalColors[i] * tint;
             }
         }
 

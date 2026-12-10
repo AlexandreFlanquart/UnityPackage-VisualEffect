@@ -6,7 +6,7 @@
 - `VisualEffectPlayer` : setup inspector (liste d'effets, play on enable, séquentiel/parallèle, UnityEvents).
 - Effets ambiants : `AmbientRotate`, `AmbientFloat`, `AmbientOscillate`, `ScrollingBackground`, `ParallaxLayer`.
 - `UIPatchReveal` + shader `MyUnityPackage/UI/PatchReveal` : révèle une hiérarchie UI comme de l'encre qui imbibe le papier, sans DOTween.
-- Occlusion 2D (Y-sort) : `OcclusionRevealTarget` sur le personnage efface les décors qu'il a devant lui, selon deux rendus : fondu global (`OcclusionFader` + `OcclusionFadeProfileSO`) ou trou doux 100 % shader (`MyUnityPackage/2D/Sprite Occlusion Reveal`, URP 2D, aucun script sur le décor).
+- Occlusion 2D (Y-sort) : `OcclusionRevealTarget` sur le personnage efface les décors qu'il a devant lui, selon deux rendus : fondu global avec teinte optionnelle (`OcclusionFader` + `OcclusionFadeProfileSO`) ou trou doux 100 % shader (`MyUnityPackage/2D/Sprite Occlusion Reveal`, URP 2D, aucun script sur le décor).
 - Module DOTween optionnel (`MyUnityPackage.VisualEffect.DOTween`) : presets Fade, Scale, Rotate, Move, Shake.
 - Module FEEL optionnel : adaptateur `FeelEffect` (MMF_Player → IVisualEffect).
 - Defines `DOTWEEN` et `MM_FEEL` gérés automatiquement par `OptionalModuleDefines`.

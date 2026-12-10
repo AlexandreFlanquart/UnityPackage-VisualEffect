@@ -120,11 +120,12 @@ autour du corps (`Body Offset` au-dessus des pieds, `Radius`).
 
 | Rendu | Sur le décor | Coût |
 |---|---|---|
-| **Fondu global** : tout le décor devient semi-transparent | composant `OcclusionFader` + un profil `OcclusionFadeProfileSO` partagé | test rectangle/cercle par décor et par frame ; couleur du `SpriteRenderer`, matériau et batching inchangés |
+| **Fondu global** : tout le décor devient semi-transparent, avec une teinte en option | composant `OcclusionFader` + un profil `OcclusionFadeProfileSO` partagé | test rectangle/cercle par décor et par frame ; couleur du `SpriteRenderer`, matériau et batching inchangés |
 | **Trou doux** : un cercle au bord fondu creuse le décor autour du personnage | seulement un matériau avec le shader `MyUnityPackage/2D/Sprite Occlusion Reveal` (URP 2D) | 2 globales shader par frame, quel que soit le nombre de décors ; aucun script, SRP Batcher conservé |
 
 ### Fondu global
-1. `Create → MyUnityPackage → Visual Effects → Occlusion Fade Profile` : `Faded Alpha`, durées d'entrée et de sortie.
+1. `Create → MyUnityPackage → Visual Effects → Occlusion Fade Profile` : `Faded Alpha`, `Faded Tint` (couleur multipliée,
+   blanc = inchangée, gris clair = légèrement assombri), durées d'entrée et de sortie.
 2. Ajouter `OcclusionFader` au décor (multi-sélection possible) : les `SpriteRenderer` de l'objet et de ses enfants
    sont repris automatiquement. Assigner le profil.
 3. La base est la position du transform. Pour un décor en plusieurs morceaux, mettre le composant sur la racine,
