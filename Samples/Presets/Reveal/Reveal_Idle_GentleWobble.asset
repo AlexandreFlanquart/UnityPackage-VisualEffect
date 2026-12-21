@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd1e09815d97e5c4597034a2c636b43e, type: 3}
+  m_Name: Reveal_Idle_GentleWobble
+  m_EditorClassIdentifier: MyUnityPackage.VisualEffect::MyUnityPackage.VisualEffect.UIRevealProfileSO
+  _slotsAppearDuration: 0.25
+  _slotsAppearStagger: 0.08
+  _slotsStartScale: 0.6
+  _entryStyle: 0
+  _startDelay: 0.2
+  _entryDuration: 0.35
+  _stagger: 0.32
+  _entryEase: 5
+  _impactAt: 0.6
+  _hideSlotAt: 0.6
+  _startScale: 0.2
+  _overshootScale: 1.15
+  _startRotation: 0
+  _startOffset: {x: 0, y: -30}
+  _arcHeight: 0
+  _squash: 0.2
+  _shakeAmount: 0
+  _shakeDuration: 0.15
+  _perfectEmphasis: 1.3
+  _sparkleSprite: {fileID: 10913, guid: 0000000000000000f000000000000000, type: 0}
+  _sparkleCount: 5
+  _sparkleRadius: 90
+  _sparkleSize: 22
+  _sparkleLifetime: 0.5
+  _sparkleColor: {r: 1, g: 0.78, b: 0.88, a: 1}
+  _sparkleSpin: 90
+  _revealSound: {fileID: 0}
+  _basePitch: 1
+  _pitchStep: 0.12
+  _idleStyle: 4
+  _idleSpeed: 0.4
+  _idleAmplitude: 8
+  _idlePhaseStep: 0.25
+  _idleBlendIn: 0.3
+  _speedUpFactor: 3

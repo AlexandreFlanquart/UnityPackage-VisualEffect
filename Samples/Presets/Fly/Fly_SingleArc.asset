@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40a31dd34dfafb44286203c675ebd46d, type: 3}
+  m_Name: Fly_SingleArc
+  m_EditorClassIdentifier: MyUnityPackage.VisualEffect::MyUnityPackage.VisualEffect.UIFlyProfileSO
+  _maxIcons: 1
+  _iconSize: {x: 112, y: 112}
+  _unscaledTime: 1
+  _burstRadius: 0
+  _burstRadiusJitter: 0
+  _burstSpread: 0
+  _burstDirection: 90
+  _burstDuration: 0.35
+  _burstEase: 5
+  _popEase: 8
+  _hangTime: 0.25
+  _stagger: 0
+  _pathMode: 0
+  _pathDuration: 0.75
+  _pathEase: 6
+  _arcHeight: 260
+  _arcRandomSide: 0
+  _spiralTurns: 1.5
+  _spiralRadius: 90
+  _floatPortion: 0.55
+  _floatRise: 90
+  _wobbleAmplitude: 18
+  _wobbleCycles: 1.5
+  _peakScale: 1.3
+  _endScale: 0.35
+  _spinSpeed: 360
+  _spinRandomDirection: 0
+  _ghostCount: 0
+  _ghostSpacing: 0.04
+  _ghostAlpha: 0.45
+  _ghostTailScale: 0.6
+  _punchScale: 1.25
+  _punchDuration: 0.25
+  _arrivalSound: {fileID: 0}
+  _arrivalClip: {fileID: 0}
+  _arrivalClipVolume: 0.8
+  _pitchStep: 0.05
+  _maxPitch: 1.6

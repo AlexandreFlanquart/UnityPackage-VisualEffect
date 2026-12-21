@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63a954195612f4b4795988c46e11e3d1, type: 3}
+  m_Name: Panel_Cascade
+  m_EditorClassIdentifier: MyUnityPackage.VisualEffect::MyUnityPackage.VisualEffect.UIPanelTransitionProfileSO
+  _showStyle: 0
+  _showDuration: 0.3
+  _showEase: 2
+  _showFadeFraction: 1
+  _overshootScale: 1
+  _overshootAt: 0.6
+  _hideStyle: 0
+  _hideDuration: 0.22
+  _hideEase: 1
+  _hideFadeFraction: 1
+  _startScale: 1
+  _offsetDirection: 0
+  _offsetDistance: 0
+  _startRotation: 0
+  _cascadeChildren: 1
+  _childrenDelay: 0.1
+  _childrenStagger: 0.08
+  _childDuration: 0.35
+  _childStartScale: 0
+  _childEase: 8
+  _backdropAlpha: 0.5
+  _backdropDuration: 0.3

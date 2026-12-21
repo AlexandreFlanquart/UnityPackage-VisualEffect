@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40a31dd34dfafb44286203c675ebd46d, type: 3}
+  m_Name: Fly_BurstSwirl
+  m_EditorClassIdentifier: MyUnityPackage.VisualEffect::MyUnityPackage.VisualEffect.UIFlyProfileSO
+  _maxIcons: 8
+  _iconSize: {x: 64, y: 64}
+  _unscaledTime: 1
+  _burstRadius: 140
+  _burstRadiusJitter: 0.4
+  _burstSpread: 360
+  _burstDirection: 90
+  _burstDuration: 0.3
+  _burstEase: 5
+  _popEase: 8
+  _hangTime: 0.12
+  _stagger: 0.05
+  _pathMode: 0
+  _pathDuration: 0.6
+  _pathEase: 3
+  _arcHeight: 160
+  _arcRandomSide: 1
+  _spiralTurns: 1.5
+  _spiralRadius: 90
+  _floatPortion: 0.55
+  _floatRise: 90
+  _wobbleAmplitude: 18
+  _wobbleCycles: 1.5
+  _peakScale: 1
+  _endScale: 0.6
+  _spinSpeed: 0
+  _spinRandomDirection: 1
+  _ghostCount: 0
+  _ghostSpacing: 0.04
+  _ghostAlpha: 0.45
+  _ghostTailScale: 0.6
+  _punchScale: 1.15
+  _punchDuration: 0.18
+  _arrivalSound: {fileID: 0}
+  _arrivalClip: {fileID: 0}
+  _arrivalClipVolume: 0.8
+  _pitchStep: 0.05
+  _maxPitch: 1.6
