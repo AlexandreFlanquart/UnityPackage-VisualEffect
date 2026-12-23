@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 57866136f3a875c4492f4e2c4ea6929e, type: 3}
+  m_Name: Particles_BloomPetals
+  m_EditorClassIdentifier: MyUnityPackage.VisualEffect::MyUnityPackage.VisualEffect.UIParticleBurstProfileSO
+  _shape: 2
+  _count: 22
+  _emissionDuration: 0.1
+  _loop: 0
+  _circleRadius: 40
+  _direction: 90
+  _spread: 360
+  _speed: {x: 380, y: 1050}
+  _launchHeight: 0
+  _launchDuration: 0.6
+  _gravity: -110
+  _drag: 2.4
+  _flutterAmplitude: 34
+  _flutterFrequency: 0.6
+  _flipSpeed: 0
+  _spin: {x: 40, y: 200}
+  _faceMovement: 0
+  _sprites:
+  - {fileID: 21300000, guid: 9ea9e1da3f1fb8448aff3b303ebcc7d4, type: 3}
+  _colors:
+  - {r: 1, g: 1, b: 1, a: 1}
+  _sizeMin: {x: 20, y: 24}
+  _sizeMax: {x: 38, y: 46}
+  _lifetime: {x: 1.8, y: 3}
+  _material: {fileID: 2100000, guid: b33bdbd93f9db63489991c87ff31d60f, type: 2}
+  _fadeInFraction: 0.05
+  _fadeOutFraction: 0.35
+  _shrink: 0
+  _sound: {fileID: 0}
