@@ -78,6 +78,147 @@ remplacé à l'exécution via `AnimatorOverrideController`. Le `Play` attend la 
 
 ---
 
+## 🪟 Transitions d'écran et de panneau
+
+`UIPanelTransition` anime l'apparition et la disparition, selon un `UIPanelTransitionProfileSO`
+(`Create → MyUnityPackage → Visual Effects → Panel Transition Profile`, ou un profil `Panel_*` des Samples).
+Interruptible : fermer pendant l'ouverture repart de la pose en cours, sans saut.
+
+### Sur un écran `UI_Base`
+1. Ajouter `UIPanelTransition` sur la racine, à côté du `CanvasHelper`.
+2. `Profile` : le profil. `Content` : la `SafeArea` ou la fenêtre. Il est **obligatoire sur un canvas racine**, dont Unity
+   pilote lui-même le RectTransform : sans lui, seul le fondu se voit.
+3. Rien d'autre : le `Show()` et le `Hide()` de l'écran jouent la transition. Ne pas appeler ceux du composant.
+
+```
+UI_Base.Hide() → CanvasHelper → ICanvasTransition.PlayHide → UIPanelTransition
+                      ↑                                             │ fin de l'animation
+                      └──────── Canvas.enabled = false ◄────────────┘
+```
+
+`IsVisible`, `Shown`, `Hidden` et le blocage des clics changent dès l'appel ; seule la coupure du Canvas attend la fin.
+Désactiver le composant rend l'écran instantané. Demande un Toolkit qui contient `ICanvasTransition`.
+
+### Sur un sous-panneau sans `CanvasHelper`
+Appeler `Show()` / `Hide()` du composant, ou `ShowImmediate()` / `HideImmediate()`.
+
+`UIClipReveal` ouvre et ferme un volet en le découvrant (`Show()`, `Hide()`, `Toggle()`).
+
+---
+
+## 👆 Retours d'interface
+
+| Composant | Usage | Appel |
+|---|---|---|
+| `UIButtonClickEffect` | le bouton grossit tant qu'on appuie | aucun, à poser à côté du `Button` |
+| `UIPunchEffect` | choc : écrasement puis retour élastique (UI ou objet du monde) | `Play()` |
+| `UIDragFeedback` | l'élément tenu grossit et s'incline, puis glisse jusqu'à sa place | à poser à côté du script de glisser, puis `SettleFrom(position)` au lâcher |
+| `UIDropFeedback` | case de dépôt : éclairée, survolée, acceptée, refusée | `SetCandidate(bool)`, `Accept()`, `Reject()` |
+| `UITextReveal` | texte qui apparaît par lettre ou par mot | `Show("…")`, `await ShowAsync("…", ct)`, `Skip()` |
+| `AttentionWiggle` | petit rappel périodique pour attirer l'œil | automatique |
+| `UICountUpText` | compteur qui défile | `CountTo(from, to)` |
+| `UIRevealSequence` | étoiles ou médailles révélées une à une | `Play(earned)`, `SpeedUp()`, `Skip()` |
+| `UIFlyService` + `UIFlyTarget` | icônes qui volent vers le HUD ; se termine à l'arrivée de la dernière | `Fly(...)` |
+| `UIParticleBurst` | confettis, étoiles, feux d'artifice en `Image` réutilisées | `Play(...)` |
+| `IdleCameraDrift` | légère dérive de la caméra au repos | automatique |
+
+`UITween.Run` est la brique commune, sans DOTween. En temps non mis à l'échelle, une image lente (ouverture d'un écran lourd)
+**retarde** l'animation au lieu de la faire sauter : une image avance de 0,05 s au plus.
+
+### Texte qui apparaît
+Poser `UITextReveal` sur le TextMeshPro et choisir un profil (`Create → MyUnityPackage → Visual Effects → UI Text Reveal Profile`,
+ou un preset `Text_*` des Samples).
+
+- La mise en page est la définitive dès le départ : les lignes ne bougent pas pendant l'apparition. Balises et sprites compris.
+- Dialogue : `await _text.ShowAsync(ligne, ct)`, et `Skip()` quand le joueur touche l'écran. `IsRevealing` dit lequel des deux faire.
+- Les longueurs du profil sont en tailles de police : le même style sert à un titre et à une petite étiquette.
+- **Coût** : les lettres sont renvoyées au Canvas à chaque image pendant l'apparition, rien ensuite. Un long texte va sur un Canvas à part.
+- **Limite** : pas sur le même texte que `UICountUpText`, qui réécrit le texte à chaque valeur.
+
+### Glisser-déposer
+Le jeu garde la règle et le rangement ; le package anime. Exemple complet : `ShowcaseDraggable` et `ShowcaseDropSlot` des Samples.
+
+```csharp
+public void OnEndDrag(PointerEventData eventData)
+{
+    Vector3 releasedAt = transform.position;
+    ReturnHome();                              // parent, position, échelle finales
+    _ = _dragFeedback.SettleFrom(releasedAt);  // puis l'objet y glisse
+}
+```
+
+- **Prise** : `SetCandidate(true)` sur chaque case qui accepte l'objet, `SetCandidate(false)` au lâcher. Si trouver la bonne case est
+  le but du jeu, les allumer toutes.
+- **Dépôt** : `await SettleFrom(...)`, puis `Accept()` pour que le choc tombe à l'arrivée. `Reject()` tout de suite.
+- **Dans un `LayoutGroup`** : le layout impose la position. Mettre l'image dans un enfant et l'assigner à `Target`.
+- **Ordre d'affichage** : pendant le trajet, l'objet est déjà rangé dans la hiérarchie. Il peut passer derrière un élément placé
+  après sa case, ou être coupé par un masque.
+
+---
+
+## 🎁 Récompenses : lumière, reflet, rareté
+
+Exemples prêts à copier : scène `Samples/Scenes/RewardEffects`, prefabs dans `Samples/Prefabs/RewardEffects`.
+
+| Composant | Usage | Appel |
+|---|---|---|
+| `UIGlow` | une lumière : `Frame`, `Halo`, `Rays`, `Ring`, `Aura` ou `Streaks` | aucun |
+| `UIShine` | reflet qui balaie une `Image` à intervalle régulier | aucun, à poser sur l'`Image` |
+| `UIRarityFrame` + `UIRaritySO` | carte aux couleurs de sa rareté | `SetRarity(rarity)` |
+| `UIRewardBurst` | célébration : flash, anneau, rayons et particules enchaînés | `Play()`, `Play(color)`, `await PlayAsync(color, ct)`, `Stop()` |
+| `UIParticleBurst` avec un profil `Loop` | étincelles au repos | `Play On Enable` coché, ou `Play(...)` puis `StopLoops()` |
+
+```
+UIRaritySO --inspecteur ou SetRarity()--> UIRarityFrame --> UIGlow (cadre), UIParticleBurst (bords), Graphic teintés
+Jeu --Play(couleur)--> UIRewardBurst --> UIGlow (Back et Front) + UIParticleBurst
+UIGlow --variable globale _MUPUnscaledTime--> shaders Glow et Shine
+```
+
+- **Devant ou derrière** : uGUI n'a pas de profondeur, seul l'ordre dans la hiérarchie compte. Les prefabs `Burst_*` ont trois
+  enfants : `Back`, `Content`, `Front`. Placer l'élément fêté dans `Content`.
+- **Nouvelle célébration** : dupliquer un prefab `Burst_*` et régler ses calques (délai, durée, échelle, opacité). Une courbe
+  `Alpha` qui finit au-dessus de 0 laisse la lumière allumée ; `Stop()` l'éteint.
+- **Montée de niveau** : relier `On Level Crossed` de `LevelBarUI` (package ProgressionSystem) à `UIRewardBurst.Play` dans l'inspecteur.
+- **Nouvelle rareté** : `Create → MyUnityPackage → Visual Effects → UI Rarity`. Faire monter l'épaisseur, la portée et les
+  étincelles avec le niveau, pas seulement la couleur.
+- **Écran clair** : ajouter de la lumière à du blanc ne se voit pas. Monter `Solid` vers 1 sur les `UIGlow`, et retirer
+  le matériau `M_UIGlow` des profils de particules.
+- **Coût** : au repos, le mouvement vient du shader et le Canvas n'est pas reconstruit. Pendant un `UIRewardBurst` et avec des
+  particules, il l'est à chaque image : les mettre sur un Canvas à part si l'écran est chargé. `Rays` et `Halo` en plein
+  écran coûtent en remplissage sur mobile.
+- **Limites** : `UIShine` ne marche pas sur un texte TextMeshPro, qui a son propre shader. Les lumières utilisent
+  `TexCoord1` à `TexCoord3` : le composant active ces canaux sur son Canvas.
+
+---
+
+## 💥 Impacts de gameplay
+
+| Pièce | Usage | Appel |
+|---|---|---|
+| `HitStop` (statique) | fige le jeu un instant ; seul à toucher `Time.timeScale` | `HitStop.Play()` |
+| `SpriteFlash` | les sprites passent en couleur unie un instant | `Play()` |
+| `CameraShake` | secousse par Cinemachine Impulse | `Play()` ou `Play(force)` |
+
+```csharp
+public void OnHit()
+{
+    _flash.Play();
+    HitStop.Play();
+    _shake.Play(0.3f);
+}
+```
+
+- **`HitStop`** : 0,06 s à x0,05 par défaut, 0,2 s au plus. Deux appels qui se chevauchent fusionnent. Ignoré en pause.
+  Appeler `HitStop.Cancel()` **avant** de mettre le jeu en pause : sinon une pause qui mémorise `timeScale` retiendrait 0,05.
+- **`SpriteFlash`** : assigner un matériau au shader `MyUnityPackage/2D/Sprite Flash` (URP), par exemple `M_SpriteFlash_White`
+  des Samples. Un matériau par couleur, partagé par tous : pas de `MaterialPropertyBlock`, batching conservé. Pendant
+  le flash, le sprite n'est pas éclairé.
+- **`CameraShake`** : compilé seulement avec Cinemachine 3 ou plus. L'ajouter crée le `CinemachineImpulseSource` (forme, durée, direction).
+  La `CinemachineCamera` doit porter l'extension **Cinemachine Impulse Listener**, sinon rien ne bouge.
+- **Options du joueur** : `CameraShake.Intensity` (0 à 1) et `SpriteFlash.FlashEnabled`. Le jeu les sauvegarde et les restaure.
+
+---
+
 ## 🌊 Effets ambiants (procéduraux)
 
 Composants `Update`-based pour le mouvement continu (là où un tween n'apporte rien) :
