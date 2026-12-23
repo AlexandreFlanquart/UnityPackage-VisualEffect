@@ -1,0 +1,26 @@
+{
+    "name": "MyUnityPackage.VisualEffect.Cinemachine",
+    "rootNamespace": "MyUnityPackage.VisualEffect",
+    "references": [
+        "MyUnityPackage.VisualEffect",
+        "GUID:b54b67bb94f21ea4aa2feee402050eb2",
+        "Unity.Cinemachine"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "MUP_CINEMACHINE"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.cinemachine",
+            "expression": "3.0.0",
+            "define": "MUP_CINEMACHINE"
+        }
+    ],
+    "noEngineReferences": false
+}
