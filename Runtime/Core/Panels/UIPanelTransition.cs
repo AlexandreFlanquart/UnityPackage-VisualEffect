@@ -12,20 +12,23 @@ namespace MyUnityPackage.VisualEffect
     /// profile's style, its children can cascade in, and an optional backdrop dims behind it.
     /// Interruptible: a Hide during a Show (or the opposite) continues from the current pose, no jump.
     /// Raycasts are blocked as soon as a Hide starts. Runs on unscaled time.
+    /// Next to a <see cref="CanvasHelper"/> (a <c>UI_Base</c> screen), it is driven by the screen's own Show/Hide:
+    /// do not call this component's Show/Hide directly there.
     /// </summary>
     [RequireComponent(typeof(CanvasGroup))]
-    public class UIPanelTransition : MonoBehaviour
+    public class UIPanelTransition : MonoBehaviour, ICanvasTransition
     {
         [Tooltip("Look and timing of the show/hide. Can be swapped at runtime; takes effect from the next transition.")]
         [SerializeField] private UIPanelTransitionProfileSO _profile;
 
-        [Tooltip("Child moved, scaled and rotated by the transition (the visual window). Leave empty to animate this object.")]
+        [Tooltip("Child moved, scaled and rotated by the transition (the visual window). Leave empty to animate this object. "
+               + "Required on a root canvas, whose own RectTransform is driven by Unity: assign its SafeArea or window.")]
         [SerializeField] private RectTransform _content;
 
         [Tooltip("Optional full-screen image dimmed behind the panel. Keep it outside this object so its fade is not hidden by the CanvasGroup.")]
         [SerializeField] private Image _backdrop;
 
-        [Tooltip("Hidden on Awake (alpha 0, no raycasts). Off = shown on Awake.")]
+        [Tooltip("Hidden on Awake (alpha 0, no raycasts). Off = shown on Awake. Ignored next to a CanvasHelper, whose Hide On Start decides.")]
         [SerializeField] private bool _startHidden = true;
 
         [Tooltip("Raised when a Show has fully completed.")]
@@ -48,6 +51,11 @@ namespace MyUnityPackage.VisualEffect
         private CancellationTokenSource _cts;
         private Action<float> _applyStep;
         private bool _isVisible;
+        // A Show/Hide (or the CanvasHelper) already set the state: Awake must not override it.
+        private bool _stateRequested;
+        // Content at its rest position, where a layout (SafeAreaFitter...) may still move it.
+        private bool _atRest = true;
+        private Action _onHideEnded;
 
         // State of the running transition, read by ApplyStep (no closure, no per-frame allocation).
         private bool _showing;
@@ -97,6 +105,7 @@ namespace MyUnityPackage.VisualEffect
         private void Awake()
         {
             EnsureInitialized();
+            if (_stateRequested) return;
             if (_startHidden)
             {
                 HideImmediate();
@@ -112,6 +121,7 @@ namespace MyUnityPackage.VisualEffect
             // Never leave the panel mid-animation: snap to the end state of the last request.
             CancelTransition();
             ApplyEnd(_isVisible);
+            if (!_isVisible) NotifyHideEnded();
         }
 
         private void OnDestroy()
@@ -136,6 +146,8 @@ namespace MyUnityPackage.VisualEffect
         {
             EnsureInitialized();
             CancelTransition();
+            _stateRequested = true;
+            _onHideEnded = null;
             _isVisible = true;
             SetInteractive(true);
             ApplyEnd(true);
@@ -146,9 +158,41 @@ namespace MyUnityPackage.VisualEffect
         {
             EnsureInitialized();
             CancelTransition();
+            _stateRequested = true;
             _isVisible = false;
             SetInteractive(false);
             ApplyEnd(false);
+            NotifyHideEnded();
+        }
+
+        #endregion
+
+        #region ICanvasTransition (driven by the CanvasHelper)
+
+        void ICanvasTransition.PlayShow()
+        {
+            if (isActiveAndEnabled) _ = Show();
+            else ShowImmediate();
+        }
+
+        void ICanvasTransition.PlayHide(Action onHidden)
+        {
+            _onHideEnded = onHidden;
+            if (isActiveAndEnabled) _ = Hide();
+            else HideImmediate();
+        }
+
+        void ICanvasTransition.SetImmediate(bool shown)
+        {
+            if (shown) ShowImmediate();
+            else HideImmediate();
+        }
+
+        private void NotifyHideEnded()
+        {
+            Action callback = _onHideEnded;
+            _onHideEnded = null;
+            callback?.Invoke();
         }
 
         #endregion
@@ -166,6 +210,8 @@ namespace MyUnityPackage.VisualEffect
             }
 
             CancelTransition();
+            _stateRequested = true;
+            if (show) _onHideEnded = null;
             _isVisible = show;
             SetInteractive(show);
             Prepare(show);
@@ -192,6 +238,7 @@ namespace MyUnityPackage.VisualEffect
             }
 
             ApplyEnd(show);
+            if (!show) NotifyHideEnded();
             if (show)
             {
                 _onShown.Invoke();
@@ -208,6 +255,9 @@ namespace MyUnityPackage.VisualEffect
         {
             UIPanelTransitionProfileSO p = _profile;
             _showing = show;
+
+            if (_atRest) _restPosition = _target.anchoredPosition;
+            _atRest = false;
 
             // Starting from fully hidden: snap to the show style's start pose (alpha 0, invisible).
             bool fromHidden = show && _group.alpha <= 0f;
@@ -383,13 +433,17 @@ namespace MyUnityPackage.VisualEffect
             _scale = Vector3.one;
             _offset = Vector2.zero;
             _rotation = 0f;
-            ApplyPose();
-            for (int i = 0; i < _childValues.Length; i++)
+            if (!_atRest)
             {
-                _childValues[i] = 1f;
-                if (_children[i] != null)
+                _atRest = true;
+                ApplyPose();
+                for (int i = 0; i < _childValues.Length; i++)
                 {
-                    _children[i].localScale = _childRestScales[i];
+                    _childValues[i] = 1f;
+                    if (_children[i] != null)
+                    {
+                        _children[i].localScale = _childRestScales[i];
+                    }
                 }
             }
             _group.alpha = shown ? 1f : 0f;
@@ -423,6 +477,11 @@ namespace MyUnityPackage.VisualEffect
             _restScale = _target.localScale;
             _restRotation = _target.localRotation;
             _applyStep = ApplyStep;
+
+            if (_content == null && TryGetComponent(out Canvas canvas) && canvas.isRootCanvas)
+            {
+                MUPLogger.Warning($"[{name}] UIPanelTransition: no Content on a root canvas, only the fade will show.", this);
+            }
 
             int count = _target.childCount;
             _children = new RectTransform[count];

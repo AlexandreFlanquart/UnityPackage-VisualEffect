@@ -35,8 +35,13 @@ namespace MyUnityPackage.VisualEffect
         private const float BounceStrength = 7.5625f;
         private const float BounceDivider = 2.75f;
 
+        // Longest step of one frame in unscaled time (20 fps). The frame that opens a screen is often a slow one:
+        // without this limit, a 300 ms hitch swallows a 300 ms animation and the screen pops in.
+        private const float MaxUnscaledStep = 0.05f;
+
         /// <summary>
         /// Calls <paramref name="apply"/> every frame with the eased progress, then once with 1.
+        /// In unscaled time, a slow frame delays the tween instead of making it jump.
         /// A cancellation stops the tween where it is and throws <see cref="OperationCanceledException"/>.
         /// </summary>
         public static async Awaitable Run(float duration, Action<float> apply, EaseType ease = EaseType.OutCubic,
@@ -44,7 +49,7 @@ namespace MyUnityPackage.VisualEffect
         {
             if (duration > 0f)
             {
-                for (float t = 0f; t < 1f; t += (unscaledTime ? Time.unscaledDeltaTime : Time.deltaTime) / duration)
+                for (float t = 0f; t < 1f; t += (unscaledTime ? Mathf.Min(Time.unscaledDeltaTime, MaxUnscaledStep) : Time.deltaTime) / duration)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     apply(Evaluate(ease, t));
