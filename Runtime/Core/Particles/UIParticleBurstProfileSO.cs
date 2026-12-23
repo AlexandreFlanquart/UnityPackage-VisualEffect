@@ -13,7 +13,11 @@ namespace MyUnityPackage.VisualEffect
         /// <summary>On a ring around the origin, moving outwards (radial burst).</summary>
         Circle,
         /// <summary>From both bottom corners of the layer, the right one mirrored (cannons). The origin is ignored.</summary>
-        BottomCorners
+        BottomCorners,
+        /// <summary>From the edges of the origin's rect, moving away from it (sparks leaving a card).</summary>
+        RectEdge,
+        /// <summary>Anywhere inside the origin's rect, in the profile's direction (idle sparkles, rising arrows).</summary>
+        RectArea
     }
 
     /// <summary>
@@ -24,12 +28,14 @@ namespace MyUnityPackage.VisualEffect
     public class UIParticleBurstProfileSO : ScriptableObject
     {
         [Header("Emission")]
-        [Tooltip("Where particles start: point, top edge (rain), ring around the origin, or both bottom corners (cannons).")]
+        [Tooltip("Where particles start: point, top edge (rain), ring around the origin, both bottom corners (cannons), edges of the origin's rect, or anywhere inside it.")]
         [SerializeField] private UIParticleShape _shape = UIParticleShape.Point;
-        [Tooltip("Number of particles emitted by one Play.")]
+        [Tooltip("Number of particles emitted by one Play, or by one cycle when looping.")]
         [SerializeField, Min(1)] private int _count = 60;
-        [Tooltip("Seconds over which the particles are emitted. 0 = all at once.")]
+        [Tooltip("Seconds over which the particles are emitted. 0 = all at once (1 second when looping).")]
         [SerializeField, Min(0f)] private float _emissionDuration;
+        [Tooltip("Keeps emitting until StopLoops is called or the layer is disabled.")]
+        [SerializeField] private bool _loop;
         [Tooltip("Ring radius in pixels (Circle shape).")]
         [SerializeField, Min(0f)] private float _circleRadius = 20f;
         [Tooltip("Emission direction in degrees (0 = right, 90 = up). Point and BottomCorners shapes; the right corner is mirrored.")]
@@ -58,6 +64,8 @@ namespace MyUnityPackage.VisualEffect
         [SerializeField, Min(0f)] private float _flipSpeed = 540f;
         [Tooltip("Spin range in degrees per second, random sign.")]
         [SerializeField] private Vector2 _spin = new Vector2(90f, 360f);
+        [Tooltip("Keeps the top of the sprite turned towards the movement (sparks, arrows). Replaces the spin.")]
+        [SerializeField] private bool _faceMovement;
 
         [Header("Look")]
         [Tooltip("Sprites picked at random. Empty = plain rectangles (confetti).")]
@@ -74,6 +82,10 @@ namespace MyUnityPackage.VisualEffect
         [SerializeField] private Vector2 _sizeMax = new Vector2(16f, 26f);
         [Tooltip("Lifetime range in seconds.")]
         [SerializeField] private Vector2 _lifetime = new Vector2(1.6f, 2.4f);
+        [Tooltip("Material of the particles. Empty = default UI. M_UIGlow = particles made of light, for dark screens.")]
+        [SerializeField] private Material _material;
+        [Tooltip("First fraction of the lifetime during which the particle fades and grows in. 0 = appears at once.")]
+        [SerializeField, Range(0f, 1f)] private float _fadeInFraction;
         [Tooltip("Last fraction of the lifetime during which the particle fades out.")]
         [SerializeField, Range(0f, 1f)] private float _fadeOutFraction = 0.3f;
         [Tooltip("Shrinks the particle to nothing over its lifetime (stars, sparkles).")]
@@ -99,6 +111,10 @@ namespace MyUnityPackage.VisualEffect
         public float FlipSpeed => _flipSpeed;
         public Vector2 Spin => _spin;
         public Vector2 Lifetime => _lifetime;
+        public bool Loop => _loop;
+        public bool FaceMovement => _faceMovement;
+        public Material Material => _material;
+        public float FadeInFraction => _fadeInFraction;
         public float FadeOutFraction => _fadeOutFraction;
         public bool Shrink => _shrink;
         public SoundSO Sound => _sound;
