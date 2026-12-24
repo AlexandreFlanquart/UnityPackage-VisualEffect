@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 namespace MyUnityPackage.VisualEffect
@@ -5,8 +6,11 @@ namespace MyUnityPackage.VisualEffect
     /// <summary>
     /// Idle camera life: once the watched transform (usually the player) has stood still for a while,
     /// the camera starts a slow drift or breathing zoom, fading in; any movement fades it out quickly.
-    /// The offset is applied on top of whatever moves the camera, so a follow script keeps working.
+    /// The offset is added after whatever moves the camera (follow script, Cinemachine) and removed once the frame is
+    /// drawn, so nothing else ever reads it.
     /// </summary>
+    // After the CinemachineBrain (100), before ParallaxLayer (300).
+    [DefaultExecutionOrder(200)]
     [RequireComponent(typeof(Camera))]
     public class IdleCameraDrift : MonoBehaviour
     {
@@ -68,26 +72,37 @@ namespace MyUnityPackage.VisualEffect
             if (Watched) _lastWatchedPosition = Watched.position;
             _stillTime = 0f;
             _weight = 0f;
+            StartCoroutine(RemoveOnceDrawn());
         }
 
         private void OnDisable()
         {
+            StopAllCoroutines();
             RemoveApplied();
         }
 
         private void LateUpdate()
         {
-            // Remove last frame's contribution first, so other scripts' changes are kept untouched.
+            // Already done by RemoveOnceDrawn, except in batch mode where no frame is drawn.
             RemoveApplied();
 
+            // The motion freezes during a pause (time scale 0), but stays applied: the camera must not jump.
             float deltaTime = Time.deltaTime;
-            if (deltaTime <= 0f) return;
-
-            UpdateIdleState(deltaTime);
+            if (deltaTime > 0f) UpdateIdleState(deltaTime);
             if (_weight <= 0f) return;
 
             _phase += deltaTime * 2f * Mathf.PI / Mathf.Max(_period, Mathf.Epsilon);
             ApplyMotion();
+        }
+
+        private IEnumerator RemoveOnceDrawn()
+        {
+            var endOfFrame = new WaitForEndOfFrame();
+            while (true)
+            {
+                yield return endOfFrame;
+                RemoveApplied();
+            }
         }
 
         private void UpdateIdleState(float deltaTime)

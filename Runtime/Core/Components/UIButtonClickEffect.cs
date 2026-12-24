@@ -24,7 +24,7 @@ namespace MyUnityPackage.VisualEffect
         [SerializeField] private float _releaseDuration = 0.15f;
 
         private Selectable _selectable;
-        private Vector3 _baseScale;
+        private RestScale _restScale;
         private bool _pressed;
         private float _factor = 1f;
 
@@ -35,20 +35,21 @@ namespace MyUnityPackage.VisualEffect
             _selectable = GetComponent<Selectable>();
         }
 
-        private void OnEnable()
-        {
-            _baseScale = Target.localScale;
-            _factor = 1f;
-            _pressed = false;
-        }
+        private void OnEnable() => _restScale = RestScale.Share(Target);
 
         private void OnDisable()
         {
-            // Restore the original scale so a hidden button never stays enlarged
-            Target.localScale = _baseScale;
-            _factor = 1f;
             _pressed = false;
+            if (!AtRest)
+            {
+                // Restore the original scale so a hidden button never stays enlarged
+                _factor = 1f;
+                _restScale.Apply(1f);
+            }
+            _restScale.Release();
         }
+
+        private bool AtRest => Mathf.Approximately(_factor, 1f);
 
         public void OnPointerDown(PointerEventData eventData)
         {
@@ -62,6 +63,7 @@ namespace MyUnityPackage.VisualEffect
 
         private void Update()
         {
+            _restScale.Follow();
             float goal = _pressed ? _pressedScale : 1f;
             if (Mathf.Approximately(_factor, goal)) return;
 
@@ -69,7 +71,7 @@ namespace MyUnityPackage.VisualEffect
             float duration = _pressed ? _growDuration : _releaseDuration;
             float step = duration > 0f ? Mathf.Abs(_pressedScale - 1f) * Time.unscaledDeltaTime / duration : float.MaxValue;
             _factor = Mathf.MoveTowards(_factor, goal, step);
-            Target.localScale = _baseScale * _factor;
+            _restScale.Apply(_factor);
         }
     }
 }

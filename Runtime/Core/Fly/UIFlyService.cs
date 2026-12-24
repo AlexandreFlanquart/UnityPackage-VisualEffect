@@ -39,6 +39,8 @@ namespace MyUnityPackage.VisualEffect
             public UIFlyProfileSO Profile;
             public Sprite Sprite;
             public RectTransform Target;
+            // Last known place of the target in the layer: the icons still land there if it is destroyed meanwhile
+            public Vector2 TargetPosition;
             public Camera TargetCamera;
             public Camera LayerCamera;
             public UIFlyTarget FlyTarget;
@@ -56,6 +58,28 @@ namespace MyUnityPackage.VisualEffect
 
         private void Awake()
         {
+            EnsureInitialized();
+            ServiceLocator.AddService<UIFlyService>(gameObject, replaceExisting: true);
+            // Targets kept from a previous scene are already started: they do not look for a new service
+            foreach (UIFlyTarget target in FindObjectsByType<UIFlyTarget>(FindObjectsSortMode.None))
+            {
+                if (target.isActiveAndEnabled)
+                {
+                    target.Register(this);
+                }
+            }
+
+            MUPLogger.Info("UIFlyService initialized.", this);
+        }
+
+        // Also called by Fly: another script may use the service in its Awake, before this one
+        private void EnsureInitialized()
+        {
+            if (_pool.IsInitialized)
+            {
+                return;
+            }
+
             if (_layer == null)
             {
                 _layer = (RectTransform)transform;
@@ -63,9 +87,6 @@ namespace MyUnityPackage.VisualEffect
 
             UnityEngine.UI.Image prefab = _iconPrefab ? _iconPrefab : CreateTemplate();
             _pool.Initialize(_poolCapacity, _poolCapacity, 0, _layer, prefab);
-
-            ServiceLocator.AddService<UIFlyService>(gameObject, replaceExisting: true);
-            MUPLogger.Info("UIFlyService initialized.", this);
         }
 
         private void OnDestroy()
@@ -113,7 +134,7 @@ namespace MyUnityPackage.VisualEffect
         public bool TryGetTarget(string targetId, out UIFlyTarget target)
         {
             target = null;
-            return !string.IsNullOrEmpty(targetId) && _targets.TryGetValue(targetId, out target) && target;
+            return !string.IsNullOrEmpty(targetId) && _targets.TryGetValue(targetId, out target) && target && target.isActiveAndEnabled;
         }
 
         /// <summary>
@@ -156,7 +177,9 @@ namespace MyUnityPackage.VisualEffect
         /// Flies icons from a screen point to any RectTransform. Completes when the last icon has arrived.
         /// <paramref name="onIconArrived"/> receives the arrival order (0 to icon count - 1, see
         /// <see cref="UIFlyProfileSO.ClampCount"/>). A cancellation releases every icon and throws
-        /// <see cref="OperationCanceledException"/>; callbacks of icons still flying are not invoked.
+        /// <see cref="OperationCanceledException"/>; callbacks of icons still flying are not invoked. Destroying the
+        /// service (scene change) is a cancellation too: apply the gain in a <c>finally</c>, or before the flight.
+        /// If the target is destroyed, the icons land where it was.
         /// </summary>
         public async Awaitable Fly(Sprite icon, Vector2 originScreenPoint, RectTransform target, int count,
                                    UIFlyProfileSO profile = null, Action<int> onIconArrived = null,
@@ -174,6 +197,8 @@ namespace MyUnityPackage.VisualEffect
                 return;
             }
 
+            EnsureInitialized();
+            string targetName = target.name;
             var run = new FlyRun
             {
                 Profile = profile,
@@ -186,7 +211,9 @@ namespace MyUnityPackage.VisualEffect
                 IconCount = profile.ClampCount(count)
             };
 
-            MUPLogger.Info($"UIFlyService: flying {run.IconCount} icon(s) to '{target.name}' with '{profile.name}'.", this, editorOnly: true);
+            // The target may be destroyed before the icons leave the burst
+            TargetInLayer(run);
+            MUPLogger.Info($"UIFlyService: flying {run.IconCount} icon(s) to '{targetName}' with '{profile.name}'.", this, editorOnly: true);
 
             // Destroying the service (scene change) stops the icons it owns
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, destroyCancellationToken);
@@ -198,7 +225,7 @@ namespace MyUnityPackage.VisualEffect
             }
 
             await AwaitableUtility.WhenAll(icons);
-            MUPLogger.Info($"UIFlyService: {run.ArrivedCount} icon(s) arrived on '{target.name}'.", this, editorOnly: true);
+            MUPLogger.Info($"UIFlyService: {run.ArrivedCount} icon(s) arrived on '{targetName}'.", this, editorOnly: true);
         }
 
         /// <summary>Screen position of the center of a RectTransform, whatever its canvas render mode.</summary>
@@ -408,8 +435,13 @@ namespace MyUnityPackage.VisualEffect
 
         private Vector2 TargetInLayer(FlyRun run)
         {
-            Vector2 screen = RectTransformUtility.WorldToScreenPoint(run.TargetCamera, run.Target.TransformPoint(run.Target.rect.center));
-            return ScreenToLayer(screen, run.LayerCamera);
+            if (run.Target)
+            {
+                Vector2 screen = RectTransformUtility.WorldToScreenPoint(run.TargetCamera, run.Target.TransformPoint(run.Target.rect.center));
+                run.TargetPosition = ScreenToLayer(screen, run.LayerCamera);
+            }
+
+            return run.TargetPosition;
         }
 
         private Vector2 ScreenToLayer(Vector2 screenPoint, Camera layerCamera)
@@ -419,7 +451,7 @@ namespace MyUnityPackage.VisualEffect
         }
 
         // Overlay canvases convert with a null camera; Camera and World Space canvases use their render camera
-        private static Camera CanvasCamera(Component element)
+        internal static Camera CanvasCamera(Component element)
         {
             Canvas canvas = element.GetComponentInParent<Canvas>();
             if (canvas == null)
@@ -428,6 +460,11 @@ namespace MyUnityPackage.VisualEffect
             }
 
             Canvas root = canvas.rootCanvas;
+            if (root.renderMode == RenderMode.WorldSpace && root.worldCamera == null)
+            {
+                return Camera.main;
+            }
+
             return root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
         }
     }

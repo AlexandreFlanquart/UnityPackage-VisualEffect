@@ -28,12 +28,12 @@ namespace MyUnityPackage.VisualEffect
 
         // Stores the initial position of the object
         private Vector3 _startPos;
+        private bool _started;
         // Internal time offset (randomized if enabled)
         private float _phase;
 
         private void Awake()
         {
-            _startPos = _localSpace ? transform.localPosition : transform.position;
             if (_randomStartPhase)
             {
                 _phase = Random.value * 100f;
@@ -42,6 +42,13 @@ namespace MyUnityPackage.VisualEffect
 
         private void Update()
         {
+            // Read here, not in Awake: a pool or a spawner places the object after its activation.
+            if (!_started)
+            {
+                _started = true;
+                _startPos = _localSpace ? transform.localPosition : transform.position;
+            }
+
             float t = (_useUnscaledTime ? Time.unscaledTime : Time.time) + _phase;
             Vector3 offset = _axis.normalized * (Mathf.Sin(t * Mathf.PI * 2f * _frequency) * _amplitude);
 
@@ -57,6 +64,9 @@ namespace MyUnityPackage.VisualEffect
 
         private void OnDisable()
         {
+            if (!_started) return;
+            _started = false;
+
             // Reset to start position to avoid drifting when re-enabled
             if (_localSpace)
             {

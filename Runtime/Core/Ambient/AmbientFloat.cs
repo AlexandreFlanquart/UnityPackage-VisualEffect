@@ -34,12 +34,12 @@ namespace MyUnityPackage.VisualEffect
         [SerializeField] private float _rotationJitter;
 
         private Vector3 _startPos;
+        private bool _started;
         private float _phase;
         private float _noiseSeed;
 
         private void Awake()
         {
-            _startPos = _localSpace ? transform.localPosition : transform.position;
             if (_randomStartPhase)
             {
                 _phase = Random.value * Mathf.PI * 2f;
@@ -49,6 +49,13 @@ namespace MyUnityPackage.VisualEffect
 
         private void Update()
         {
+            // Read here, not in Awake: a pool or a spawner places the object after its activation.
+            if (!_started)
+            {
+                _started = true;
+                _startPos = _localSpace ? transform.localPosition : transform.position;
+            }
+
             float t = _useUnscaledTime ? Time.unscaledTime : Time.time;
             float dt = _useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
 
@@ -87,6 +94,9 @@ namespace MyUnityPackage.VisualEffect
 
         private void OnDisable()
         {
+            if (!_started) return;
+            _started = false;
+
             // Reset to start position to avoid drifting when re-enabled
             if (_localSpace)
             {

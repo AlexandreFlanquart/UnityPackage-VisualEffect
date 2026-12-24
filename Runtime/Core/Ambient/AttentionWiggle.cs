@@ -54,9 +54,10 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("Stop wiggling once the Button on this object (or the target) is clicked.")]
         [SerializeField] private bool _stopOnClick = true;
 
-        private Vector3 _restScale;
+        private RestScale _restScale;
         private Quaternion _restRotation;
         private Vector3 _restPosition;
+        private bool _wiggling;
         private Button _button;
         private CancellationTokenSource _cts;
 
@@ -70,10 +71,9 @@ namespace MyUnityPackage.VisualEffect
 
         private void OnEnable()
         {
-            _restScale = Target.localScale;
-            _restRotation = Target.localRotation;
-            _restPosition = Target.localPosition;
             if (_stopOnClick && _button != null) _button.onClick.AddListener(Stop);
+            _restScale = RestScale.Share(Target);
+            _restRotation = Target.localRotation;
 
             _cts = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
             _ = Loop(_cts.Token);
@@ -83,6 +83,7 @@ namespace MyUnityPackage.VisualEffect
         {
             if (_button != null) _button.onClick.RemoveListener(Stop);
             Stop();
+            _restScale.Release();
         }
 
         /// <summary>Stops wiggling until the object is enabled again.</summary>
@@ -92,20 +93,22 @@ namespace MyUnityPackage.VisualEffect
             _cts.Cancel();
             _cts.Dispose();
             _cts = null;
-            Target.localScale = _restScale;
-            Target.localRotation = _restRotation;
-            Target.localPosition = _restPosition;
+            if (!_wiggling) return;
+            _wiggling = false;
+            _restScale.Apply(1f);
+            if (_style == WiggleStyle.Buzz) Target.localPosition = _restPosition;
+            else Target.localRotation = _restRotation;
         }
 
         private async Awaitable Loop(CancellationToken token)
         {
             try
             {
-                await Awaitable.WaitForSecondsAsync(_initialDelay, token);
+                await Wait(_initialDelay, token);
                 while (!token.IsCancellationRequested)
                 {
                     await Wiggle(token);
-                    await Awaitable.WaitForSecondsAsync(Mathf.Max(0f, _interval - _duration), token);
+                    await Wait(_interval - _duration, token);
                 }
             }
             catch (OperationCanceledException)
@@ -114,8 +117,23 @@ namespace MyUnityPackage.VisualEffect
             }
         }
 
+        // In real time like the wiggle, so a menu opened during a pause still calls the player. Lasts one frame at least.
+        private async Awaitable Wait(float seconds, CancellationToken token)
+        {
+            float end = Time.unscaledTime + seconds;
+            do
+            {
+                await Awaitable.NextFrameAsync(token);
+                _restScale.Follow();
+            }
+            while (Time.unscaledTime < end);
+        }
+
         private async Awaitable Wiggle(CancellationToken token)
         {
+            // Read at each wiggle: a layout places the element after its activation.
+            _restPosition = Target.localPosition;
+            _wiggling = true;
             await UITween.Run(_duration, t =>
             {
                 float fade = 1f - t;
@@ -129,8 +147,9 @@ namespace MyUnityPackage.VisualEffect
                     float angle = Mathf.Sin(t * _swings * 2f * Mathf.PI) * _angle * fade;
                     Target.localRotation = _restRotation * Quaternion.Euler(0f, 0f, angle);
                 }
-                Target.localScale = _restScale * (1f + _pop * fade);
+                _restScale.Apply(1f + _pop * fade);
             }, EaseType.Linear, cancellationToken: token);
+            _wiggling = false;
         }
     }
 }

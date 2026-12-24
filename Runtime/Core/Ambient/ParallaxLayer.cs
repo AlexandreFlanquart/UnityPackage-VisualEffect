@@ -7,6 +7,8 @@ namespace MyUnityPackage.VisualEffect
     /// Moves this layer relative to the camera to create a parallax depth illusion.
     /// Factor 0 = static in the world (foreground), 1 = locked to the camera (far background).
     /// </summary>
+    // Reads the camera once everything has moved it: follow scripts (0), CinemachineBrain (100), IdleCameraDrift (200).
+    [DefaultExecutionOrder(300)]
     public class ParallaxLayer : MonoBehaviour
     {
         [Tooltip("Camera driving the parallax. Defaults to Camera.main.")]

@@ -5,9 +5,9 @@ using UnityEngine.UI;
 namespace MyUnityPackage.VisualEffect
 {
     /// <summary>
-    /// Scrolls a background texture endlessly: RawImage uvRect for UI, or renderer UV offset
-    /// through a MaterialPropertyBlock for 2D/3D. No material instantiation (mobile friendly).
-    /// The texture wrap mode must be set to Repeat.
+    /// Scrolls a background texture endlessly: RawImage uvRect for UI, or UV offset of a mesh renderer (a Quad with an
+    /// Unlit material) through a MaterialPropertyBlock. No material instantiation (mobile friendly).
+    /// The texture wrap mode must be set to Repeat. Not for a SpriteRenderer, whose shaders ignore the UV offset.
     /// </summary>
     public class ScrollingBackground : MonoBehaviour
     {
@@ -43,7 +43,7 @@ namespace MyUnityPackage.VisualEffect
                 return;
             }
 
-            if (TryGetComponent(out _renderer))
+            if (TryGetComponent(out _renderer) && !(_renderer is SpriteRenderer))
             {
                 _propertyBlock = new MaterialPropertyBlock();
                 Material material = _renderer.sharedMaterial;
@@ -56,7 +56,7 @@ namespace MyUnityPackage.VisualEffect
                 return;
             }
 
-            MUPLogger.Warning("ScrollingBackground needs a RawImage or a Renderer on the same GameObject.", this);
+            MUPLogger.Warning($"[{name}] ScrollingBackground needs a RawImage or a mesh (a Quad with an Unlit material) on the same GameObject, not a sprite.", this);
             enabled = false;
         }
 

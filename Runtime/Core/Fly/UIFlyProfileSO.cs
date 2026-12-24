@@ -170,7 +170,9 @@ namespace MyUnityPackage.VisualEffect
                     float e = UITween.Evaluate(_pathEase, t);
                     float angle = phase + side * _spiralTurns * FullTurn * e;
                     float radius = _spiralRadius * (1f - e);
-                    return Vector2.LerpUnclamped(start, end, e) + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                    // Relative to the first angle, so the icon leaves from its place
+                    var turn = new Vector2(Mathf.Cos(angle) - Mathf.Cos(phase), Mathf.Sin(angle) - Mathf.Sin(phase));
+                    return Vector2.LerpUnclamped(start, end, e) + turn * radius;
                 }
 
                 case UIFlyPathMode.FloatWobble:
@@ -179,12 +181,11 @@ namespace MyUnityPackage.VisualEffect
                     if (t < _floatPortion)
                     {
                         float u = t / _floatPortion;
-                        float wobble = Mathf.Sin(phase + u * _wobbleCycles * FullTurn) * _wobbleAmplitude;
-                        return Vector2.LerpUnclamped(start, floatEnd, UITween.Evaluate(EaseType.OutQuad, u)) + Vector2.right * wobble;
+                        return Vector2.LerpUnclamped(start, floatEnd, UITween.Evaluate(EaseType.OutQuad, u)) + Wobble(u, phase);
                     }
 
                     // The wobble ends where the zip starts so the hand-off has no jump
-                    Vector2 zipStart = floatEnd + Vector2.right * (Mathf.Sin(phase + _wobbleCycles * FullTurn) * _wobbleAmplitude);
+                    Vector2 zipStart = floatEnd + Wobble(1f, phase);
                     float zip = (t - _floatPortion) / (1f - _floatPortion);
                     return Vector2.LerpUnclamped(zipStart, end, UITween.Evaluate(_pathEase, zip));
                 }
@@ -200,6 +201,10 @@ namespace MyUnityPackage.VisualEffect
                 }
             }
         }
+
+        // Sideways offset at progress u of the float phase, zero at the start whatever the phase
+        private Vector2 Wobble(float u, float phase) =>
+            Vector2.right * ((Mathf.Sin(phase + u * _wobbleCycles * FullTurn) - Mathf.Sin(phase)) * _wobbleAmplitude);
 
         /// <summary>Icon scale at raw path progress <paramref name="t"/>.</summary>
         public float EvaluatePathScale(float t) => Mathf.LerpUnclamped(_peakScale, _endScale, UITween.Evaluate(_pathEase, t));

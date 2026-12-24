@@ -62,6 +62,12 @@ namespace MyUnityPackage.VisualEffect
 
         private void Awake() => SetLight(0f);
 
+        // A slot can become a candidate while it is still hidden.
+        private void OnEnable()
+        {
+            if (_candidate) PlayState();
+        }
+
         /// <summary>
         /// On: the slot lights up, because it could take the item being held. Off: it goes back to rest. Light every slot
         /// instead of the right one when finding it is the player's task.

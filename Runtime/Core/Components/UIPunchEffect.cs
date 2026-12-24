@@ -29,19 +29,13 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("Ease of the settle; OutElastic gives a jelly wobble, OutBack a single rebound.")]
         [SerializeField] private EaseType _ease = EaseType.OutElastic;
 
-        private Vector3 _restScale;
+        private RestScale _restScale;
         private Quaternion _restRotation;
         private bool _playing;
         private float _kickSign = 1f;
         private CancellationTokenSource _cts;
 
         private Transform Target => _target ? _target : transform;
-
-        private void OnEnable()
-        {
-            _restScale = Target.localScale;
-            _restRotation = Target.localRotation;
-        }
 
         /// <summary>Plays the impact; a new call restarts it from the rest pose.</summary>
         public void Play() => _ = PlayAsync();
@@ -57,7 +51,7 @@ namespace MyUnityPackage.VisualEffect
 
             if (!_playing)
             {
-                _restScale = Target.localScale;
+                _restScale = RestScale.Share(Target);
                 _restRotation = Target.localRotation;
             }
             _playing = true;
@@ -70,10 +64,11 @@ namespace MyUnityPackage.VisualEffect
                 await UITween.Run(_duration, t =>
                 {
                     Vector3 factor = Vector3.LerpUnclamped(impactScale, Vector3.one, t);
-                    Target.localScale = Vector3.Scale(_restScale, factor);
+                    _restScale.Apply(factor);
                     Target.localRotation = _restRotation * Quaternion.Euler(0f, 0f, Mathf.LerpUnclamped(kick, 0f, t));
                 }, _ease, cancellationToken: _cts.Token);
                 _playing = false;
+                _restScale.Release();
             }
             catch (OperationCanceledException)
             {
@@ -85,7 +80,8 @@ namespace MyUnityPackage.VisualEffect
         private void RestoreRest()
         {
             if (!_playing) return;
-            Target.localScale = _restScale;
+            _restScale.Apply(1f);
+            _restScale.Release();
             Target.localRotation = _restRotation;
             _playing = false;
         }

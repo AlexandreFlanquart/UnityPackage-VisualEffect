@@ -22,7 +22,7 @@ namespace MyUnityPackage.VisualEffect
 
         private UIFlyService _service;
         private bool _started;
-        private Vector3 _baseScale;
+        private RestScale _restScale;
         private CancellationTokenSource _punchCts;
 
         /// <summary>Id this target is registered under.</summary>
@@ -41,7 +41,7 @@ namespace MyUnityPackage.VisualEffect
 
         private void OnEnable()
         {
-            _baseScale = PunchTarget.localScale;
+            _restScale = RestScale.Share(PunchTarget);
             // The first registration waits for Start so the service has run its Awake
             if (_started)
             {
@@ -52,16 +52,18 @@ namespace MyUnityPackage.VisualEffect
         private void OnDisable()
         {
             StopPunch();
+            _restScale.Release();
             if (_service)
             {
                 _service.UnregisterTarget(this);
             }
         }
 
-        private void OnDestroy()
+        // Called by a service that starts after this target (new scene, target kept from the previous one).
+        internal void Register(UIFlyService service)
         {
-            _punchCts?.Dispose();
-            _punchCts = null;
+            _service = service;
+            _service.RegisterTarget(this);
         }
 
         private void Register()
@@ -92,22 +94,28 @@ namespace MyUnityPackage.VisualEffect
             }
 
             StopPunch();
-            _punchCts = new CancellationTokenSource();
-            _ = PunchAsync(scale, duration, unscaledTime, _punchCts.Token);
+            _ = PunchAsync(scale, duration, unscaledTime);
         }
 
-        private async Awaitable PunchAsync(float scale, float duration, bool unscaledTime, CancellationToken cancellationToken)
+        private async Awaitable PunchAsync(float scale, float duration, bool unscaledTime)
         {
-            RectTransform target = PunchTarget;
+            var cts = new CancellationTokenSource();
+            _punchCts = cts;
             try
             {
                 await UITween.Run(duration,
-                                  t => target.localScale = _baseScale * (1f + (scale - 1f) * Mathf.Sin(t * HalfTurn)),
-                                  EaseType.Linear, unscaledTime, cancellationToken);
+                                  t => _restScale.Apply(1f + (scale - 1f) * Mathf.Sin(t * HalfTurn)),
+                                  EaseType.Linear, unscaledTime, cts.Token);
+                StopPunch();
             }
             catch (OperationCanceledException)
             {
                 // StopPunch restores the base scale
+            }
+            finally
+            {
+                if (_punchCts == cts) _punchCts = null;
+                cts.Dispose();
             }
         }
 
@@ -118,10 +126,10 @@ namespace MyUnityPackage.VisualEffect
                 return;
             }
 
-            _punchCts.Cancel();
-            _punchCts.Dispose();
+            CancellationTokenSource running = _punchCts;
             _punchCts = null;
-            PunchTarget.localScale = _baseScale;
+            running.Cancel();
+            _restScale.Apply(1f);
         }
     }
 }

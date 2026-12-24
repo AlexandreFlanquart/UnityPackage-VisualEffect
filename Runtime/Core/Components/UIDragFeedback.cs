@@ -66,7 +66,7 @@ namespace MyUnityPackage.VisualEffect
         // Sent at the press, before any drag handler: an element caught in flight is back at rest when its owner reads its pose.
         public void OnInitializePotentialDrag(PointerEventData eventData)
         {
-            if (!_settling && Mathf.Approximately(_scaleFactor, 1f)) return;
+            if (!_settling && Mathf.Approximately(_scaleFactor, 1f) && Mathf.Approximately(_tilt, 0f)) return;
             RestorePose(true);
             Release();
         }
@@ -160,7 +160,13 @@ namespace MyUnityPackage.VisualEffect
                 Release();
                 return;
             }
-            if (_settling || (!_dragging && Mathf.Approximately(_tilt, 0f))) return;
+            if (_settling) return;
+            if (!_dragging && Mathf.Approximately(_tilt, 0f))
+            {
+                // Back at rest: from now on, the pose belongs to the game again.
+                if (Mathf.Approximately(_scaleFactor, 1f)) Release();
+                return;
+            }
 
             // Without new drag deltas the tilt settles back to upright.
             _tilt = Mathf.Lerp(_tilt, _targetTilt, 1f - Mathf.Exp(-_tiltResponsiveness * Time.unscaledDeltaTime));

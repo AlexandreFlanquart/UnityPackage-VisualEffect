@@ -35,9 +35,11 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("On: plays while Time.timeScale is 0 (paused game, menus).")]
         [SerializeField] private bool _unscaledTime = true;
 
+        // Serialized so that a copy (Instantiate) knows the ones it received with it.
+        [SerializeField, HideInInspector] private Image _maskImage;
+        [SerializeField, HideInInspector] private Mask _mask;
+
         private Material _material;
-        private Image _maskImage;
-        private Mask _mask;
         private CancellationTokenSource _cts;
 
         /// <summary>True while the content is being revealed.</summary>
@@ -112,21 +114,25 @@ namespace MyUnityPackage.VisualEffect
             if (_maskImage == null)
             {
                 _maskImage = gameObject.AddComponent<Image>();
-                _maskImage.material = _material;
                 _maskImage.raycastTarget = false;
                 _mask = gameObject.AddComponent<Mask>();
                 _mask.showMaskGraphic = false;
             }
+            // Always: the image of a copy still holds the material of the original.
+            _maskImage.material = _material;
             _maskImage.enabled = true;
             _mask.enabled = true;
             return true;
         }
 
-        // The Mask renders a stencil copy of the material: both are updated.
+        // The Mask renders two stencil copies of the material, one that writes the stencil before the content and one that
+        // clears it after: all three are updated.
         private void SetProgress(float progress)
         {
             _material.SetFloat(ProgressId, progress);
             _maskImage.materialForRendering.SetFloat(ProgressId, progress);
+            CanvasRenderer canvasRenderer = _maskImage.canvasRenderer;
+            if (canvasRenderer.popMaterialCount > 0) canvasRenderer.GetPopMaterial(0).SetFloat(ProgressId, progress);
         }
 
         private void EndMask()
