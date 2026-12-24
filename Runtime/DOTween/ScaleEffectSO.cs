@@ -26,6 +26,8 @@ namespace MyUnityPackage.VisualEffect
         [Range(0f, 1f)]
         [SerializeField] private float _elasticity = 1f;
 
+        protected override bool ReturnsToRest => _mode != Mode.To;
+
         protected override Tween CreateTween(GameObject target)
         {
             Transform transform = target.transform;

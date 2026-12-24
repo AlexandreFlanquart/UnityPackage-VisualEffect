@@ -25,11 +25,19 @@ namespace MyUnityPackage.VisualEffect
         }
 
         [SerializeField] private List<Step> _steps = new List<Step>();
+        [Tooltip("Count the delays even when Time.timeScale is 0 (menus, pause). Each effect has its own setting.")]
+        [SerializeField] private bool _ignoreTimeScale;
 
-        /// <inheritdoc />
-        public override async Awaitable Play(GameObject target, CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Plays the steps in order. The sequence ends, without starting its next step, when it is stopped, played
+        /// again on the target, or when one of its steps is stopped or replaced from outside.
+        /// </summary>
+        public override Awaitable Play(GameObject target, CancellationToken cancellationToken = default) =>
+            RunningEffects.Play(this, target, this, PlaySteps, cancellationToken);
+
+        private async Awaitable PlaySteps(GameObject target, CancellationToken cancellationToken)
         {
-            MUPLogger.Info($"[{name}] Playing sequence ({_steps.Count} step(s)) on '{target?.name}'.", target, editorOnly: true);
+            MUPLogger.Info($"[{name}] Playing sequence ({_steps.Count} step(s)) on '{target.name}'.", target, editorOnly: true);
 
             var runningGroup = new List<Awaitable>();
             foreach (Step step in _steps)
@@ -38,17 +46,18 @@ namespace MyUnityPackage.VisualEffect
                 {
                     continue;
                 }
-                if (step.effect == this)
-                {
-                    MUPLogger.Warning($"[{name}] A sequence cannot contain itself, step skipped.", this);
-                    continue;
-                }
 
                 // A non-joined step waits for the whole previous group first.
                 if (!step.joinWithPrevious && runningGroup.Count > 0)
                 {
                     await AwaitableUtility.WhenAll(runningGroup);
                     runningGroup.Clear();
+                }
+
+                // Destroyed by the game while a step was playing.
+                if (target == null)
+                {
+                    break;
                 }
 
                 runningGroup.Add(PlayStep(step, target, cancellationToken));
@@ -61,21 +70,18 @@ namespace MyUnityPackage.VisualEffect
         {
             if (step.delay > 0f)
             {
-                await Awaitable.WaitForSecondsAsync(step.delay, cancellationToken);
+                await UITween.Run(step.delay, _ => { }, EaseType.Linear, _ignoreTimeScale, cancellationToken);
+                if (target == null)
+                {
+                    return;
+                }
             }
             await step.effect.Play(target, cancellationToken);
         }
 
-        /// <inheritdoc />
-        public override void Stop(GameObject target)
-        {
-            foreach (Step step in _steps)
-            {
-                if (step.effect != null && step.effect != this)
-                {
-                    step.effect.Stop(target);
-                }
-            }
-        }
+        /// <summary>
+        /// Stops the sequence on the target, with the step being played. Does nothing if it is not playing there.
+        /// </summary>
+        public override void Stop(GameObject target) => RunningEffects.Stop(this, target);
     }
 }

@@ -37,7 +37,7 @@ namespace MyUnityPackage.VisualEffect
 
         // Longest step of one frame in unscaled time (20 fps). The frame that opens a screen is often a slow one:
         // without this limit, a 300 ms hitch swallows a 300 ms animation and the screen pops in.
-        private const float MaxUnscaledStep = 0.05f;
+        internal const float MaxUnscaledStep = 0.05f;
 
         /// <summary>
         /// Calls <paramref name="apply"/> every frame with the eased progress, then once with 1.

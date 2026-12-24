@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using DG.Tweening;
 using UnityEngine;
@@ -25,20 +26,35 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("Disable CanvasGroup interaction while fading, restore it when faded back in.")]
         [SerializeField] private bool _controlInteractable = true;
 
-        /// <inheritdoc />
-        public override async Awaitable Play(GameObject target, CancellationToken cancellationToken = default)
+        private protected override async Awaitable PlayTween(GameObject target, CancellationToken cancellationToken)
         {
-            CanvasGroup canvasGroup = target != null ? GetOrCreateCanvasGroup(target) : null;
-            if (canvasGroup != null && _controlInteractable)
+            CanvasGroup canvasGroup = GetOrCreateCanvasGroup(target);
+            if (canvasGroup == null || !_controlInteractable)
             {
-                SetInteractable(canvasGroup, false);
+                await base.PlayTween(target, cancellationToken);
+                return;
             }
 
-            await base.Play(target, cancellationToken);
-
-            if (canvasGroup != null && _controlInteractable)
+            bool wasInteractable = canvasGroup.interactable;
+            bool wasBlockingRaycasts = canvasGroup.blocksRaycasts;
+            SetInteractable(canvasGroup, false);
+            try
             {
-                SetInteractable(canvasGroup, _targetAlpha >= InteractableAlphaThreshold);
+                await base.PlayTween(target, cancellationToken);
+                if (canvasGroup != null)
+                {
+                    // The alpha reached, not the target one: a yoyo ends where it started.
+                    SetInteractable(canvasGroup, canvasGroup.alpha >= InteractableAlphaThreshold);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                if (canvasGroup != null)
+                {
+                    canvasGroup.interactable = wasInteractable;
+                    canvasGroup.blocksRaycasts = wasBlockingRaycasts;
+                }
+                throw;
             }
         }
 

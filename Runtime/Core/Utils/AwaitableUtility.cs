@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 using UnityEngine;
 
 namespace MyUnityPackage.VisualEffect
@@ -12,7 +13,8 @@ namespace MyUnityPackage.VisualEffect
         /// <summary>
         /// Completes when every awaitable has completed. Awaitables are already running when
         /// passed in, so awaiting them one by one still only waits for the longest overall.
-        /// The first exception encountered is rethrown after all awaitables have finished.
+        /// The first exception encountered is rethrown after all awaitables have finished; a cancellation only if
+        /// there is no other error.
         /// </summary>
         public static async Awaitable WhenAll(IReadOnlyList<Awaitable> awaitables)
         {
@@ -21,7 +23,7 @@ namespace MyUnityPackage.VisualEffect
                 return;
             }
 
-            Exception firstException = null;
+            ExceptionDispatchInfo first = null;
             for (int i = 0; i < awaitables.Count; i++)
             {
                 try
@@ -30,14 +32,14 @@ namespace MyUnityPackage.VisualEffect
                 }
                 catch (Exception exception)
                 {
-                    firstException ??= exception;
+                    if (first == null || (first.SourceException is OperationCanceledException && !(exception is OperationCanceledException)))
+                    {
+                        first = ExceptionDispatchInfo.Capture(exception);
+                    }
                 }
             }
 
-            if (firstException != null)
-            {
-                throw firstException;
-            }
+            first?.Throw();
         }
     }
 }

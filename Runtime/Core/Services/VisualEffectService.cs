@@ -17,10 +17,22 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("Effect library; falls back to Resources/VisualEffectLibrary when empty.")]
         [SerializeField] private VisualEffectLibrarySO _library;
 
-        private Dictionary<string, VisualEffectSO> _effectsById = new Dictionary<string, VisualEffectSO>();
+        private Dictionary<string, VisualEffectSO> _effectsById;
 
         private void Awake()
         {
+            EnsureIndex();
+            ServiceLocator.AddService<VisualEffectService>(gameObject, replaceExisting: true);
+        }
+
+        // Also called on demand: the ServiceLocator can hand this service over before its Awake.
+        private void EnsureIndex()
+        {
+            if (_effectsById != null)
+            {
+                return;
+            }
+
             if (_library == null)
             {
                 _library = Resources.Load<VisualEffectLibrarySO>(LibraryResourcePath);
@@ -33,10 +45,9 @@ namespace MyUnityPackage.VisualEffect
             }
             else
             {
+                _effectsById = new Dictionary<string, VisualEffectSO>();
                 MUPLogger.Warning("VisualEffectService has no library assigned and none found in Resources.", this);
             }
-
-            ServiceLocator.AddService<VisualEffectService>(gameObject, replaceExisting: true);
         }
 
         private void OnDestroy()
@@ -55,7 +66,13 @@ namespace MyUnityPackage.VisualEffect
                 return;
             }
 
-            MUPLogger.Info($"VisualEffectService: playing '{effectId}' on '{target?.name}'.", target, editorOnly: true);
+            if (target == null)
+            {
+                MUPLogger.Warning($"VisualEffectService: no target for '{effectId}', or a destroyed one.", this);
+                return;
+            }
+
+            MUPLogger.Info($"VisualEffectService: playing '{effectId}' on '{target.name}'.", target, editorOnly: true);
             await effect.Play(target, cancellationToken);
         }
 
@@ -75,6 +92,12 @@ namespace MyUnityPackage.VisualEffect
         /// </summary>
         public bool TryGetEffect(string effectId, out VisualEffectSO effect)
         {
+            effect = null;
+            if (string.IsNullOrEmpty(effectId))
+            {
+                return false;
+            }
+            EnsureIndex();
             return _effectsById.TryGetValue(effectId, out effect) && effect != null;
         }
     }

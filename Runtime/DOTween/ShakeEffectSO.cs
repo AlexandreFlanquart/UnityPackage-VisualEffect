@@ -25,6 +25,11 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("Progressively reduce the shake strength towards the end.")]
         [SerializeField] private bool _fadeOut = true;
 
+        protected override bool ReturnsToRest => true;
+
+        // A position shake and a rotation shake play together.
+        private protected override object Channel => _shakeTarget;
+
         protected override Tween CreateTween(GameObject target)
         {
             Transform transform = target.transform;
