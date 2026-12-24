@@ -121,7 +121,6 @@ namespace MyUnityPackage.VisualEffect
         private void Awake()
         {
             EnsureInitialized();
-            ApplyResetPose();
         }
 
         private void OnEnable()
@@ -152,6 +151,7 @@ namespace MyUnityPackage.VisualEffect
         /// Shows the empty slots, then reveals <paramref name="earned"/> icons one by one (clamped to the slot count).
         /// Completes when every icon has settled, or right away after <see cref="Skip"/>. A cancellation of
         /// <paramref name="cancellationToken"/> snaps the icons to rest (no event) and throws <see cref="OperationCanceledException"/>.
+        /// So do a deactivation, a newer Play, <see cref="ShowImmediate"/> and <see cref="ResetVisuals"/>: catch it.
         /// </summary>
         public async Awaitable Play(int earned, CancellationToken cancellationToken = default)
         {
@@ -819,6 +819,8 @@ namespace MyUnityPackage.VisualEffect
                 _iconImages[i] = GetOrCreateIcon(slot);
                 _icons[i] = _iconImages[i].rectTransform;
             }
+            // Here and not in Awake, which would erase a Play or a ShowImmediate called before it.
+            ApplyResetPose();
         }
 
         // Reuses a child named IconName (authored in the prefab) or creates one stretched over the slot.
@@ -859,6 +861,8 @@ namespace MyUnityPackage.VisualEffect
             template.transform.SetParent(layer, false);
             var image = template.GetComponent<Image>();
             image.raycastTarget = false;
+            // Without an Effects Layer, the sparkles live in the row: its LayoutGroup must not make room for them.
+            template.AddComponent<LayoutElement>().ignoreLayout = true;
 
             _sparklePool = new MUP_ObjectPool<Image>();
             _sparklePool.Initialize(SparklePoolBaseSize, SparklePoolMaxSize, 0, layer, image);

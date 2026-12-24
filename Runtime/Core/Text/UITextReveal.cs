@@ -41,6 +41,8 @@ namespace MyUnityPackage.VisualEffect
         private float _length;
         private float _progress;
         private bool _revealing;
+        // Show was called while disabled (from the OnEnable of a parent, for example): it plays on activation.
+        private bool _showOnceEnabled;
         private CancellationTokenSource _cts;
 
         /// <summary>Style of the next appearance.</summary>
@@ -58,7 +60,7 @@ namespace MyUnityPackage.VisualEffect
         private void OnEnable()
         {
             Text.OnPreRenderText += OnTextGenerated;
-            if (_playOnEnable) Show();
+            if (_playOnEnable || _showOnceEnabled) Show();
         }
 
         private void OnDisable()
@@ -67,7 +69,7 @@ namespace MyUnityPackage.VisualEffect
             Text.OnPreRenderText -= OnTextGenerated;
         }
 
-        /// <summary>Makes the current text appear. A new call restarts it.</summary>
+        /// <summary>Makes the current text appear. A new call restarts it. While disabled, it plays on the next activation.</summary>
         public void Show() => Show(Text.text);
 
         /// <summary>Replaces the text and makes it appear.</summary>
@@ -76,13 +78,15 @@ namespace MyUnityPackage.VisualEffect
         /// <summary>
         /// Replaces the text, makes it appear and completes once it is fully shown. <see cref="Skip"/>, a newer call or a
         /// deactivation also completes it. A cancellation shows the whole text and throws <see cref="OperationCanceledException"/>.
+        /// While disabled, it completes at once and the text appears on the next activation.
         /// </summary>
         public async Awaitable ShowAsync(string text, CancellationToken cancellationToken = default)
         {
             CancelRunning();
             _revealing = false;
             Text.text = text;
-            if (!isActiveAndEnabled) return;
+            _showOnceEnabled = !isActiveAndEnabled;
+            if (_showOnceEnabled) return;
             if (_profile == null)
             {
                 MUPLogger.Warning($"UITextReveal on '{name}' has no profile: the text is shown at once.", this);
@@ -99,12 +103,14 @@ namespace MyUnityPackage.VisualEffect
             Text.ForceMeshUpdate();
             try
             {
-                await UITween.Run(_length, t =>
+                // Not UITween.Run: the length changes if the game replaces the text while it is appearing.
+                for (float time = 0f; time < _length; time += Mathf.Min(Time.unscaledDeltaTime, UITween.MaxUnscaledStep))
                 {
-                    _progress = t;
+                    _progress = time / _length;
                     Pose();
                     Upload();
-                }, EaseType.Linear, cancellationToken: cts.Token);
+                    await Awaitable.NextFrameAsync(cts.Token);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -124,6 +130,7 @@ namespace MyUnityPackage.VisualEffect
         public void Skip()
         {
             CancelRunning();
+            _showOnceEnabled = false;
             if (!_revealing) return;
             _revealing = false;
             _progress = 1f;
@@ -157,6 +164,9 @@ namespace MyUnityPackage.VisualEffect
             }
             for (int m = 0; m < info.materialCount; m++)
             {
+                // TextMeshPro does it too, but only after this event: the letters of the previous text would come back. Not for
+                // the first material, whose lines are stored past the vertex count.
+                if (m > 0) info.meshInfo[m].ClearUnusedVertices();
                 Vector3[] vertices = info.meshInfo[m].vertices;
                 Color32[] colors = info.meshInfo[m].colors32;
                 if (_restVertices[m] == null || _restVertices[m].Length != vertices.Length)
@@ -213,11 +223,14 @@ namespace MyUnityPackage.VisualEffect
             _length = start + _profile.Duration;
         }
 
+        // An empty text leaves the letters of the previous one in the mesh: nothing to pose, nothing to send.
+        private bool HasLetters => _units.Count > 0 && Text.textInfo.characterCount > 0;
+
         // Writes the letters as they are at _progress, starting from their final place.
         private void Pose()
         {
+            if (!HasLetters) return;
             TMP_TextInfo info = Text.textInfo;
-            if (_units.Count == 0 || string.IsNullOrEmpty(Text.text)) return;
 
             // Everything first, which covers what belongs to no letter: a highlight fades with the whole text.
             for (int m = 0; m < info.materialCount; m++)
@@ -276,6 +289,10 @@ namespace MyUnityPackage.VisualEffect
             return color;
         }
 
-        private void Upload() => Text.UpdateVertexData(TMP_VertexDataUpdateFlags.Vertices | TMP_VertexDataUpdateFlags.Colors32);
+        private void Upload()
+        {
+            if (!HasLetters) return;
+            Text.UpdateVertexData(TMP_VertexDataUpdateFlags.Vertices | TMP_VertexDataUpdateFlags.Colors32);
+        }
     }
 }

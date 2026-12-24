@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using MyUnityPackage.Toolkit;
 using UnityEngine;
@@ -22,7 +23,8 @@ namespace MyUnityPackage.VisualEffect
         [SerializeField] private UIPanelTransitionProfileSO _profile;
 
         [Tooltip("Child moved, scaled and rotated by the transition (the visual window). Leave empty to animate this object. "
-               + "Required on a root canvas, whose own RectTransform is driven by Unity: assign its SafeArea or window.")]
+               + "Required on a root canvas, whose own RectTransform is driven by Unity: assign its SafeArea or window. "
+               + "No other script may move, scale or rotate it during a transition.")]
         [SerializeField] private RectTransform _content;
 
         [Tooltip("Optional full-screen image dimmed behind the panel. Keep it outside this object so its fade is not hidden by the CanvasGroup.")]
@@ -40,12 +42,16 @@ namespace MyUnityPackage.VisualEffect
         private CanvasGroup _group;
         private RectTransform _target;
         private Vector2 _restPosition;
+        // Last position given to the content: a different value means that a layout moved it since.
+        private Vector2 _writtenPosition;
         private Vector3 _restScale;
         private Quaternion _restRotation;
         private RectTransform[] _children = Array.Empty<RectTransform>();
         private Vector3[] _childRestScales = Array.Empty<Vector3>();
         private float[] _childValues = Array.Empty<float>();
         private float[] _childFrom = Array.Empty<float>();
+        // A cascade wrote the scale of the children: only then is it given back.
+        private bool _childrenScaled;
         private bool _initialized;
 
         private CancellationTokenSource _cts;
@@ -171,14 +177,14 @@ namespace MyUnityPackage.VisualEffect
 
         void ICanvasTransition.PlayShow()
         {
-            if (isActiveAndEnabled) _ = Show();
+            if (CanAnimate) Play(true);
             else ShowImmediate();
         }
 
         void ICanvasTransition.PlayHide(Action onHidden)
         {
             _onHideEnded = onHidden;
-            if (isActiveAndEnabled) _ = Hide();
+            if (CanAnimate) Play(false);
             else HideImmediate();
         }
 
@@ -187,6 +193,12 @@ namespace MyUnityPackage.VisualEffect
             if (shown) ShowImmediate();
             else HideImmediate();
         }
+
+        // Not isActiveAndEnabled: it is still false when the Awake of another script shows the screen.
+        private bool CanAnimate => enabled && gameObject.activeInHierarchy;
+
+        // async void: an exception of a Shown/Hidden listener reaches the Console, nobody reads the Awaitable here.
+        private async void Play(bool show) => await Transition(show, default);
 
         private void NotifyHideEnded()
         {
@@ -226,6 +238,8 @@ namespace MyUnityPackage.VisualEffect
             {
                 // Superseded by another Show/Hide: that one owns the panel now.
                 if (cancellationToken.IsCancellationRequested) throw;
+                // The cancellation resumes this code inside the new call: let it finish before the old caller goes on.
+                await Awaitable.NextFrameAsync();
                 return;
             }
             finally
@@ -256,7 +270,7 @@ namespace MyUnityPackage.VisualEffect
             UIPanelTransitionProfileSO p = _profile;
             _showing = show;
 
-            if (_atRest) _restPosition = _target.anchoredPosition;
+            if (_atRest) _restPosition = _writtenPosition = _target.anchoredPosition;
             _atRest = false;
 
             // Starting from fully hidden: snap to the show style's start pose (alpha 0, invisible).
@@ -296,18 +310,12 @@ namespace MyUnityPackage.VisualEffect
                 _usePeak = false;
             }
 
+            if (fromHidden && p.CascadeChildren) CollectChildren();
             _cascade = show && p.CascadeChildren && _children.Length > 0;
             float cascadeEnd = 0f;
             if (_cascade)
             {
-                for (int i = 0; i < _children.Length; i++)
-                {
-                    if (fromHidden)
-                    {
-                        _childValues[i] = 0f;
-                    }
-                    _childFrom[i] = _childValues[i];
-                }
+                Array.Copy(_childValues, _childFrom, _children.Length);
                 ApplyChildren();
                 cascadeEnd = p.ChildrenDelay + p.ChildrenStagger * (_children.Length - 1) + p.ChildDuration;
             }
@@ -411,13 +419,47 @@ namespace MyUnityPackage.VisualEffect
 
         private void ApplyPose()
         {
-            _target.anchoredPosition = _restPosition + _offset;
+            if (_target.anchoredPosition != _writtenPosition) _restPosition = _target.anchoredPosition;
+            _target.anchoredPosition = _writtenPosition = _restPosition + _offset;
             _target.localScale = Vector3.Scale(_restScale, _scale);
             _target.localRotation = _restRotation * Quaternion.Euler(0f, 0f, _rotation);
         }
 
+        // Read at each opening: rows are often added to the panel while it is hidden.
+        private void CollectChildren()
+        {
+            RestoreChildren();
+            var children = new List<RectTransform>(_target.childCount);
+            foreach (Transform child in _target)
+            {
+                // At scale 0, it waits for an appearance of its own.
+                if (child is RectTransform rect && rect.localScale != Vector3.zero) children.Add(rect);
+            }
+
+            _children = children.ToArray();
+            _childRestScales = new Vector3[_children.Length];
+            _childValues = new float[_children.Length];
+            _childFrom = new float[_children.Length];
+            for (int i = 0; i < _children.Length; i++)
+            {
+                _childRestScales[i] = _children[i].localScale;
+            }
+        }
+
+        private void RestoreChildren()
+        {
+            if (!_childrenScaled) return;
+            _childrenScaled = false;
+            for (int i = 0; i < _children.Length; i++)
+            {
+                _childValues[i] = 1f;
+                if (_children[i] != null) _children[i].localScale = _childRestScales[i];
+            }
+        }
+
         private void ApplyChildren()
         {
+            _childrenScaled = true;
             float start = _profile != null ? _profile.ChildStartScale : 0f;
             for (int i = 0; i < _children.Length; i++)
             {
@@ -437,14 +479,7 @@ namespace MyUnityPackage.VisualEffect
             {
                 _atRest = true;
                 ApplyPose();
-                for (int i = 0; i < _childValues.Length; i++)
-                {
-                    _childValues[i] = 1f;
-                    if (_children[i] != null)
-                    {
-                        _children[i].localScale = _childRestScales[i];
-                    }
-                }
+                RestoreChildren();
             }
             _group.alpha = shown ? 1f : 0f;
             _backdropValue = shown && _profile != null ? _profile.BackdropAlpha : 0f;
@@ -473,7 +508,6 @@ namespace MyUnityPackage.VisualEffect
 
             _group = GetComponent<CanvasGroup>();
             _target = _content != null ? _content : (RectTransform)transform;
-            _restPosition = _target.anchoredPosition;
             _restScale = _target.localScale;
             _restRotation = _target.localRotation;
             _applyStep = ApplyStep;
@@ -481,18 +515,6 @@ namespace MyUnityPackage.VisualEffect
             if (_content == null && TryGetComponent(out Canvas canvas) && canvas.isRootCanvas)
             {
                 MUPLogger.Warning($"[{name}] UIPanelTransition: no Content on a root canvas, only the fade will show.", this);
-            }
-
-            int count = _target.childCount;
-            _children = new RectTransform[count];
-            _childRestScales = new Vector3[count];
-            _childValues = new float[count];
-            _childFrom = new float[count];
-            for (int i = 0; i < count; i++)
-            {
-                _children[i] = _target.GetChild(i) as RectTransform;
-                _childRestScales[i] = _children[i] != null ? _children[i].localScale : Vector3.one;
-                _childValues[i] = 1f;
             }
         }
     }

@@ -61,10 +61,11 @@ namespace MyUnityPackage.VisualEffect
         [SerializeField] private UnityEvent _onHidden = new UnityEvent();
 
         private RectMask2D _mask;
-        private CanvasGroup _group;
         private CancellationTokenSource _cts;
         private float _visible = 1f;
         private bool _isVisible = true;
+        // A Show/Hide already set the state: Awake must not override it (the SetActive of a Show may be what runs it).
+        private bool _stateRequested;
 
         /// <summary>Raised when a Show has fully completed.</summary>
         public event Action Shown;
@@ -73,12 +74,11 @@ namespace MyUnityPackage.VisualEffect
         public event Action Hidden;
 
         /// <summary>True once Show was requested (even while animating), false once Hide was.</summary>
-        public bool IsVisible => _isVisible;
+        public bool IsVisible => _stateRequested ? _isVisible : !_startHidden;
 
         private void Awake()
         {
-            _mask = GetComponent<RectMask2D>();
-            _group = GetComponent<CanvasGroup>();
+            if (_stateRequested) return;
             if (_startHidden) HideImmediate(); else ShowImmediate();
         }
 
@@ -88,14 +88,18 @@ namespace MyUnityPackage.VisualEffect
             _cts?.Dispose();
         }
 
-        /// <summary>Unfolds the content from the current state. Completes when done or superseded.</summary>
+        /// <summary>
+        /// Unfolds the content from the current state. Completes when done or superseded. A cancellation of
+        /// <paramref name="cancellationToken"/> leaves it where it is and throws <see cref="OperationCanceledException"/>.
+        /// </summary>
         public Awaitable Show(CancellationToken cancellationToken = default) => Animate(true, cancellationToken);
 
-        /// <summary>Folds the content back. Completes when done or superseded.</summary>
+        /// <summary>Folds the content back. Same completion rules as <see cref="Show"/>.</summary>
         public Awaitable Hide(CancellationToken cancellationToken = default) => Animate(false, cancellationToken);
 
         /// <summary>Plays Show if hidden, Hide otherwise.</summary>
-        public void Toggle() => _ = _isVisible ? Hide() : Show();
+        // async void: an exception of a Shown/Hidden listener reaches the Console, nobody reads the Awaitable here.
+        public async void Toggle() => await (IsVisible ? Hide() : Show());
 
         /// <summary>Fully revealed, no animation nor event.</summary>
         public void ShowImmediate()
@@ -121,7 +125,6 @@ namespace MyUnityPackage.VisualEffect
         {
             CancelRunning();
             _isVisible = show;
-            if (_mask == null) _mask = GetComponent<RectMask2D>();
 
             if (show && !gameObject.activeSelf)
             {
@@ -141,6 +144,9 @@ namespace MyUnityPackage.VisualEffect
             }
             catch (OperationCanceledException)
             {
+                if (externalToken.IsCancellationRequested) throw;
+                // The cancellation resumes this code inside the new call: let it finish before the old caller goes on.
+                await Awaitable.NextFrameAsync();
                 return;
             }
             finally
@@ -162,7 +168,7 @@ namespace MyUnityPackage.VisualEffect
             }
         }
 
-        // Shrinks the mask padding on the axis so `fraction` of the rect (plus the overflow margin) is visible.
+        // Shrinks the mask padding on the axis so `fraction` of the rect is visible, plus the overflow margin once open.
         private void Apply(float fraction)
         {
             _visible = fraction;
@@ -170,15 +176,15 @@ namespace MyUnityPackage.VisualEffect
 
             bool horizontal = _axis == ClipRevealAxis.Horizontal;
             Rect rect = _mask.rectTransform.rect;
-            float span = (horizontal ? rect.width : rect.height) + _overflowMargin * 2f;
-            float hidden = (1f - fraction) * span;
+            float size = horizontal ? rect.width : rect.height;
+            float openPad = -_overflowMargin;
 
             float startPad, endPad;
             switch (_origin)
             {
-                case ClipRevealOrigin.Start: startPad = -_overflowMargin; endPad = hidden - _overflowMargin; break;
-                case ClipRevealOrigin.End: startPad = hidden - _overflowMargin; endPad = -_overflowMargin; break;
-                default: startPad = endPad = hidden * 0.5f - _overflowMargin; break;
+                case ClipRevealOrigin.Start: startPad = openPad; endPad = Mathf.LerpUnclamped(size, openPad, fraction); break;
+                case ClipRevealOrigin.End: startPad = Mathf.LerpUnclamped(size, openPad, fraction); endPad = openPad; break;
+                default: startPad = endPad = Mathf.LerpUnclamped(size * 0.5f, openPad, fraction); break;
             }
 
             // RectMask2D padding = (left, bottom, right, top).
@@ -190,13 +196,20 @@ namespace MyUnityPackage.VisualEffect
 
         private void SetRaycasts(bool on)
         {
-            if (_group == null) return;
-            _group.interactable = on;
-            _group.blocksRaycasts = on;
+            if (!TryGetComponent(out CanvasGroup group)) return;
+            group.interactable = on;
+            group.blocksRaycasts = on;
         }
 
+        // First step of every Show/Hide.
         private void CancelRunning()
         {
+            if (!_stateRequested)
+            {
+                // Called before Awake: start from the state it would have set.
+                _stateRequested = true;
+                _visible = _startHidden ? _hiddenFraction : 1f;
+            }
             _cts?.Cancel();
             _cts = null;
         }
