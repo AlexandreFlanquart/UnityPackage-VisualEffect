@@ -1,66 +1,84 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using MyUnityPackage.Toolkit;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Compilation;
 
+[assembly: InternalsVisibleTo("MyUnityPackage.VisualEffect.EditorTests")]
+
 namespace MyUnityPackage.VisualEffect.Editor
 {
     /// <summary>
-    /// Keeps the scripting defines of the optional modules in sync with the project:
+    /// Keeps the scripting defines of the optional modules in sync with the project, on every platform:
     /// DOTWEEN when DOTween is installed (tween presets), MM_FEEL when FEEL is installed (FeelEffect).
-    /// Only the active build target group is updated.
     /// </summary>
     [InitializeOnLoad]
     public static class OptionalModuleDefines
     {
         private const string DOTweenDefine = "DOTWEEN";
-        private const string DOTweenAssemblyName = "DOTween";
+        private const string DOTweenDll = "DOTween.dll";
         private const string FeelDefine = "MM_FEEL";
-        private const string FeelAssemblyName = "MoreMountains.Feedbacks";
+        private const string FeelScript = "MMF_Player";
+
+        // The assemblies MyUnityPackage.VisualEffect.FEEL references: the player moved to Tools in FEEL 5.
+        private static readonly string[] FeelAssemblies = { "MoreMountains.Feedbacks.dll", "MoreMountains.Tools.dll" };
+
+        // Every platform this version of Unity knows: a build for another platform than the active one needs them too.
+        internal static readonly NamedBuildTarget[] BuildTargets = typeof(NamedBuildTarget)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.FieldType == typeof(NamedBuildTarget) && !field.IsDefined(typeof(ObsoleteAttribute)))
+            .Select(field => (NamedBuildTarget)field.GetValue(null))
+            .Where(target => target != NamedBuildTarget.Unknown)
+            .ToArray();
 
         static OptionalModuleDefines()
         {
             // Delay to avoid touching PlayerSettings during the InitializeOnLoad callback.
             EditorApplication.delayCall += UpdateDefines;
+            // DOTween or FEEL removed: their module no longer compiles, so no reload comes to remove the define.
+            CompilationPipeline.compilationFinished += _ => EditorApplication.delayCall += UpdateDefines;
         }
 
         private static void UpdateDefines()
         {
-            // DOTween ships as a precompiled DLL, FEEL as assembly definitions.
-            bool dotweenPresent = AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == DOTweenAssemblyName);
-            bool feelPresent = CompilationPipeline.GetAssemblyDefinitionFilePathFromAssemblyName(FeelAssemblyName) != null;
+            // From the files, not the loaded assemblies: those stay in memory after the asset is deleted.
+            bool dotweenPresent = CompilationPipeline.GetPrecompiledAssemblyNames().Contains(DOTweenDll);
+            bool feelPresent = AssetDatabase.FindAssets($"{FeelScript} t:MonoScript")
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Any(path => Path.GetFileNameWithoutExtension(path) == FeelScript
+                             && FeelAssemblies.Contains(CompilationPipeline.GetAssemblyNameFromScriptPath(path)));
 
-            NamedBuildTarget buildTarget = NamedBuildTarget.FromBuildTargetGroup(
-                BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget));
+            bool changed = false;
+            foreach (NamedBuildTarget buildTarget in BuildTargets)
+            {
+                string symbols = PlayerSettings.GetScriptingDefineSymbols(buildTarget);
+                string synced = Sync(Sync(symbols, DOTweenDefine, dotweenPresent), FeelDefine, feelPresent);
+                // Already in sync: avoid a useless recompile.
+                if (synced == symbols) continue;
+                PlayerSettings.SetScriptingDefineSymbols(buildTarget, synced);
+                changed = true;
+            }
 
-            List<string> defines = PlayerSettings.GetScriptingDefineSymbols(buildTarget)
-                .Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
-
-            bool changed = Sync(defines, DOTweenDefine, dotweenPresent, "DOTween");
-            changed |= Sync(defines, FeelDefine, feelPresent, "FEEL");
-
-            // Already in sync: avoid a useless recompile.
-            if (changed) PlayerSettings.SetScriptingDefineSymbols(buildTarget, string.Join(";", defines));
+            if (changed)
+            {
+                MUPLogger.Info("[VisualEffect] Scripting defines updated for every platform: "
+                               + $"{DOTweenDefine} {(dotweenPresent ? "on" : "off")}, {FeelDefine} {(feelPresent ? "on" : "off")}.");
+            }
         }
 
-        private static bool Sync(List<string> defines, string define, bool present, string moduleName)
+        internal static string Sync(string symbols, string define, bool present)
         {
-            if (present == defines.Contains(define)) return false;
+            List<string> defines = symbols.Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (present == defines.Contains(define)) return symbols;
 
-            if (present)
-            {
-                defines.Add(define);
-                MUPLogger.Info($"[VisualEffect] {moduleName} detected: adding the {define} scripting define.");
-            }
-            else
-            {
-                defines.Remove(define);
-                MUPLogger.Info($"[VisualEffect] {moduleName} not found: removing the {define} scripting define.");
-            }
-            return true;
+            if (present) defines.Add(define);
+            else defines.RemoveAll(other => other == define);
+            return string.Join(";", defines);
         }
     }
 }

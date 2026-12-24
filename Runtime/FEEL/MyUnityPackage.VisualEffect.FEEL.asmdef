@@ -4,7 +4,8 @@
     "references": [
         "MyUnityPackage.VisualEffect",
         "GUID:b54b67bb94f21ea4aa2feee402050eb2",
-        "MoreMountains.Feedbacks"
+        "MoreMountains.Feedbacks",
+        "MoreMountains.Tools"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
