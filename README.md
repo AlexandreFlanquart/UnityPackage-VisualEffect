@@ -8,9 +8,13 @@ the inspector without code. See [Docs/Effects.md](Docs/Effects.md).
 - **Unity 6000.0+**
 - **[DOTween](http://dotween.demigiant.com/) (free)** — optional. When present, the `DOTWEEN` define is added
   automatically and the tween presets (Fade, Scale, Rotate, Move, Shake) become available.
-- **[UnityPackage-Toolkit](https://github.com/AlexandreFlanquart)** — required (ServiceLocator, MUPLogger).
-- **[FEEL](https://feel.moremountains.com/)** — optional. When present, the `MM_FEEL` define is added
-  automatically and the `FeelEffect` adapter exposes any `MMF_Player` as a package effect.
+- **[UnityPackage-Toolkit](https://github.com/AlexandreFlanquart/UnityPackage-Toolkit) 1.0.14+** — required
+  (ServiceLocator, MUPLogger, ICanvasTransition). Install it first: Unity does not install it for you.
+- **[FEEL](https://feel.moremountains.com/)** — optional, FEEL 5 included. When present, the `MM_FEEL` define is added
+  automatically and the `FeelEffect` component plays any `MMF_Player` from code like a package effect.
+- **Cinemachine 3+** — optional, for `CameraShake`.
+- **URP 17.3+ (Unity 6000.3)** — only for the two 2D shaders, *Sprite Flash* and *Sprite Occlusion Reveal*.
+- **Input System** — only for the sample scenes.
 
 <br>
 
@@ -26,12 +30,12 @@ This guide explains how to install this Unity package using the **Unity Package 
 1. In the **Package Manager**, click the **➕** button (top left corner).
 2. Select **"Add package from git URL..."**.
 3. Enter the following Git repository URL: <br>
-   https://github.com/name/package.git
+   https://github.com/AlexandreFlanquart/UnityPackage-VisualEffect.git
 4. Click **"Add"**, and Unity will download and install the package.
 
 ### 🔹 3. Install a Specific Version (Optional)
 If you want to install a specific release, **append the tag** at the end of the URL: <br>
-https://github.com/name/package.git#v1.0.0
+https://github.com/AlexandreFlanquart/UnityPackage-VisualEffect.git#v1.0.1
 
 This ensures you get the exact version you need.
 
@@ -40,5 +44,9 @@ Your package is now installed and ready to use in your Unity project. 🎮🚀
 
 <br>
 
-## 🛠️ Troubleshouting
-If there is an issue, report it to a dev.
+## 🛠️ Troubleshooting
+- **`MoreMountains` or `DG` not found when opening a cloned project**: the project has the `MM_FEEL` or `DOTWEEN` define
+  but not the asset (paid assets are often left out of git). Import the asset, or remove the define in
+  **Project Settings > Player > Scripting Define Symbols**. Once the Editor is open, the package does it by itself.
+- **`ICanvasTransition` not found**: update the Toolkit to 1.0.14 or newer.
+- Anything else: report it to a dev.

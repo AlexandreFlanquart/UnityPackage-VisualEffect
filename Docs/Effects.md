@@ -8,7 +8,7 @@ Le package fournit une architecture unifiée pour tous les effets visuels (UI, 2
   module `MyUnityPackage.VisualEffect.DOTween`, compilé seulement si DOTween est installé.
 - Les effets sont des **presets `ScriptableObject`** réutilisables et composables.
 - Tout effet implémente **`IVisualEffect`** : l'appelant ne sait pas si l'effet est un tween,
-  un clip d'animation Unity ou un `MMF_Player` FEEL.
+  un clip d'animation Unity ou, par code, un `MMF_Player` FEEL.
 - API asynchrone **`Awaitable`** (Unity 6) : `await effect.Play(target, ct)`.
 
 ```
@@ -66,7 +66,27 @@ Ajoutez un **`VisualEffectPlayer`** sur l'objet :
 `Create → MyUnityPackage → Visual Effects → Sequence` : chaque étape référence un effet,
 avec un delay optionnel et un flag *join with previous* pour le jouer en parallèle
 de l'étape précédente. Une séquence est elle-même un `VisualEffectSO` : elle se joue
-par id, par `VisualEffectPlayer` ou par code.
+par id, par `VisualEffectPlayer` ou par code. Dans un menu de pause, cocher `Ignore Time Scale` sur la séquence
+(pour ses délais) **et** sur chaque effet.
+
+### 5. Arrêter, remplacer, annuler
+
+| Ce qui arrive | Sur la cible | Pour le code qui attend `Play` |
+|---|---|---|
+| l'effet se termine | pose finale | la suite s'exécute |
+| `Stop(target)`, ou un effet du **même type** joué sur la même cible | l'effet s'arrête, les autres effets de la cible continuent | la suite s'exécute, à l'image suivante |
+| le jeton passé à `Play` est annulé | l'effet s'arrête | `OperationCanceledException` |
+
+- **Dernier appelé, dernier gagnant** : un fondu d'ouverture lancé pendant un fondu de fermeture le remplace. Le `CanvasGroup`
+  redevient cliquable selon l'opacité atteinte.
+- **Punch, Shake et From interrompus** reviennent à la pose de repos. Un `To` reste où il en est.
+- **Séquence** : `Stop` arrête l'étape en cours et ne lance pas la suivante. Une étape arrêtée ou remplacée de l'extérieur arrête
+  aussi toute la séquence : une fermeture ne continue pas après une ouverture. La liste d'un `VisualEffectPlayer` séquentiel, elle,
+  passe à l'entrée suivante : préférer une séquence pour une transition qui peut être interrompue.
+- Deux étapes du même type lancées ensemble dans une séquence : la seconde remplace la première. Exception : un Shake de
+  position, un Shake de rotation et un Shake d'échelle jouent ensemble.
+- **Effet maison** (classe fille de `VisualEffectSO`) : une séquence l'arrête en annulant le jeton reçu par `Play`. L'effet doit
+  donc s'arrêter quand ce jeton est annulé, sinon il continue après le `Stop` de la séquence.
 
 ---
 
@@ -74,7 +94,11 @@ par id, par `VisualEffectPlayer` ou par code.
 
 `AnimationEffectSO` conserve le setup par animation Unity :
 un `RuntimeAnimatorController` de base (avec un state nommé `Default`) + un `AnimationClip`
-remplacé à l'exécution via `AnimatorOverrideController`. Le `Play` attend la durée réelle du clip.
+remplacé à l'exécution via `AnimatorOverrideController`. Le `Play` attend la durée réelle du clip,
+en temps réel si l'`Animator` est en `Unscaled Time`.
+
+À la fin comme à l'arrêt, l'objet prend la pose finale du clip. Un `Animator` qui avait son propre contrôleur le retrouve,
+relancé depuis son état d'entrée : ses paramètres sont à redonner.
 
 ---
 
@@ -104,6 +128,9 @@ Appeler `Show()` / `Hide()` du composant, ou `ShowImmediate()` / `HideImmediate(
 
 `UIClipReveal` ouvre et ferme un volet en le découvrant (`Show()`, `Hide()`, `Toggle()`).
 
+`await Show()` remplacé par un autre `Show()` ou `Hide()` se termine normalement, à l'image suivante : tester `IsVisible` avant
+d'enchaîner. Le jeton annulé lève `OperationCanceledException`, pour les deux composants.
+
 ---
 
 ## 👆 Retours d'interface
@@ -116,14 +143,21 @@ Appeler `Show()` / `Hide()` du composant, ou `ShowImmediate()` / `HideImmediate(
 | `UIDropFeedback` | case de dépôt : éclairée, survolée, acceptée, refusée | `SetCandidate(bool)`, `Accept()`, `Reject()` |
 | `UITextReveal` | texte qui apparaît par lettre ou par mot | `Show("…")`, `await ShowAsync("…", ct)`, `Skip()` |
 | `AttentionWiggle` | petit rappel périodique pour attirer l'œil | automatique |
-| `UICountUpText` | compteur qui défile | `CountTo(from, to)` |
+| `UICountUpText` | compteur qui défile ; un nouvel appel remplace le décompte en cours | `CountTo(from, to)`, `SetValue(value)` |
 | `UIRevealSequence` | étoiles ou médailles révélées une à une | `Play(earned)`, `SpeedUp()`, `Skip()` |
 | `UIFlyService` + `UIFlyTarget` | icônes qui volent vers le HUD ; se termine à l'arrivée de la dernière | `Fly(...)` |
 | `UIParticleBurst` | confettis, étoiles, feux d'artifice en `Image` réutilisées | `Play(...)` |
 | `IdleCameraDrift` | légère dérive de la caméra au repos | automatique |
 
+`UIButtonClickEffect`, `UIPunchEffect`, `UIFlyTarget`, `UICountUpText` et `AttentionWiggle` peuvent être posés sur le même objet :
+ils partagent son échelle de repos. Un autre effet d'échelle (`UIDragFeedback`, preset *Scale*) va sur un objet enfant.
+
 `UITween.Run` est la brique commune, sans DOTween. En temps non mis à l'échelle, une image lente (ouverture d'un écran lourd)
-**retarde** l'animation au lieu de la faire sauter : une image avance de 0,05 s au plus.
+**retarde** l'animation au lieu de la faire sauter : une image avance de 0,05 s au plus. Les particules suivent la même règle.
+
+- **`UIFlyService` et le gain** : donner le gain au joueur tout de suite, et n'utiliser `onIconArrived` que pour l'affichage. Un
+  changement de scène annule le vol. Si le gain dépend de la fin du vol, le mettre dans un `finally`.
+- **`UIRevealSequence.Play`** lève `OperationCanceledException` si l'objet est désactivé ou si un autre `Play` le remplace.
 
 ### Texte qui apparaît
 Poser `UITextReveal` sur le TextMeshPro et choisir un profil (`Create → MyUnityPackage → Visual Effects → UI Text Reveal Profile`,
@@ -210,11 +244,12 @@ public void OnHit()
 
 - **`HitStop`** : 0,06 s à x0,05 par défaut, 0,2 s au plus. Deux appels qui se chevauchent fusionnent. Ignoré en pause.
   Appeler `HitStop.Cancel()` **avant** de mettre le jeu en pause : sinon une pause qui mémorise `timeScale` retiendrait 0,05.
-- **`SpriteFlash`** : assigner un matériau au shader `MyUnityPackage/2D/Sprite Flash` (URP), par exemple `M_SpriteFlash_White`
+- **`SpriteFlash`** : assigner un matériau au shader `MyUnityPackage/2D/Sprite Flash` (URP 17.3 ou plus), par exemple `M_SpriteFlash_White`
   des Samples. Un matériau par couleur, partagé par tous : pas de `MaterialPropertyBlock`, batching conservé. Pendant
   le flash, le sprite n'est pas éclairé.
 - **`CameraShake`** : compilé seulement avec Cinemachine 3 ou plus. L'ajouter crée le `CinemachineImpulseSource` (forme, durée, direction).
-  La `CinemachineCamera` doit porter l'extension **Cinemachine Impulse Listener**, sinon rien ne bouge.
+  La `CinemachineCamera` doit porter l'extension **Cinemachine Impulse Listener**, sinon rien ne bouge. La secousse suit
+  `Time.timeScale` : elle ralentit pendant un `HitStop` et s'arrête en pause.
 - **Options du joueur** : `CameraShake.Intensity` (0 à 1) et `SpriteFlash.FlashEnabled`. Le jeu les sauvegarde et les restaure.
 
 ---
@@ -231,7 +266,11 @@ Composants `Update`-based pour le mouvement continu (là où un tween n'apporte 
 | `ScrollingBackground` | défilement de texture (RawImage UI ou Renderer via MaterialPropertyBlock) |
 | `ParallaxLayer` | parallaxe relative à la caméra (fond multi-couches) |
 
-`ScrollingBackground` : la texture doit être en wrap mode **Repeat**.
+`ScrollingBackground` : la texture doit être en wrap mode **Repeat**. Pas sur un `SpriteRenderer`, dont le shader ignore le
+défilement : utiliser un Quad avec un `MeshRenderer`.
+
+Les composants ambiants partent de la position qu'a l'objet à leur première image, puis à chaque réactivation : un objet peut être
+instancié puis placé. `IdleCameraDrift` ajoute sa dérive après le suivi de caméra et la retire en fin d'image : le suivi ne la voit pas.
 
 ---
 
@@ -262,7 +301,7 @@ autour du corps (`Body Offset` au-dessus des pieds, `Radius`).
 | Rendu | Sur le décor | Coût |
 |---|---|---|
 | **Fondu global** : tout le décor devient semi-transparent, avec une teinte en option | composant `OcclusionFader` + un profil `OcclusionFadeProfileSO` partagé | test rectangle/cercle par décor et par frame ; couleur du `SpriteRenderer`, matériau et batching inchangés |
-| **Trou doux** : un cercle au bord fondu creuse le décor autour du personnage | seulement un matériau avec le shader `MyUnityPackage/2D/Sprite Occlusion Reveal` (URP 2D) | 2 globales shader par frame, quel que soit le nombre de décors ; aucun script, SRP Batcher conservé |
+| **Trou doux** : un cercle au bord fondu creuse le décor autour du personnage | seulement un matériau avec le shader `MyUnityPackage/2D/Sprite Occlusion Reveal` (URP 17.3 ou plus) | 2 globales shader par frame, quel que soit le nombre de décors ; aucun script, SRP Batcher conservé |
 
 ### Fondu global
 1. `Create → MyUnityPackage → Visual Effects → Occlusion Fade Profile` : `Faded Alpha`, `Faded Tint` (couleur multipliée,
@@ -292,18 +331,22 @@ dynamique perdrait cette position. À vérifier au Frame Debugger.
 
 Si **DOTween** est installé, le define `DOTWEEN` est ajouté automatiquement et le module
 `MyUnityPackage.VisualEffect.DOTween` compile `TweenEffectSO` et ses presets
-(Fade, Scale, Rotate, Move, Shake), ainsi que l'extension `Tween.ToAwaitable`.
+(Fade, Scale, Rotate, Move, Shake), ainsi que l'extension `Tween.ToAwaitable`. Le define est posé sur toutes les
+plateformes, et retiré si DOTween est supprimé.
 Sans DOTween, le module ne compile pas et le reste du package fonctionne normalement.
 
 ---
 
 ## 🧩 Module FEEL (optionnel)
 
-Si l'asset **FEEL** (MoreMountains) est présent dans le projet, le define `MM_FEEL`
+Si l'asset **FEEL** (MoreMountains, version 5 comprise) est présent dans le projet, le define `MM_FEEL`
 est ajouté automatiquement (voir `Editor/OptionalModuleDefines.cs`) et le composant
 **`FeelEffect`** devient disponible : il adapte un `MMF_Player` en `IVisualEffect`.
-Un stack de feedbacks FEEL peut ainsi être joué (et attendu) partout où le package
-attend un effet — y compris dans un `VisualEffectPlayer`.
+Un stack de feedbacks FEEL se joue, s'attend et s'annule alors **par code** comme tout effet. C'est un composant, pas un preset :
+il ne s'assigne pas dans un `VisualEffectPlayer`, une séquence ou la bibliothèque.
+
+Projet cloné sans FEEL (asset payant hors de git) : il ne compile pas tant que le define est là. Le retirer dans
+`Project Settings > Player > Scripting Define Symbols`, ou importer FEEL.
 
 Sans FEEL, le module ne compile pas et le reste du package fonctionne normalement.
 
