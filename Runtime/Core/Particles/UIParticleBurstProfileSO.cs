@@ -38,7 +38,7 @@ namespace MyUnityPackage.VisualEffect
         [SerializeField] private bool _loop;
         [Tooltip("Ring radius in pixels (Circle shape).")]
         [SerializeField, Min(0f)] private float _circleRadius = 20f;
-        [Tooltip("Emission direction in degrees (0 = right, 90 = up). Point and BottomCorners shapes; the right corner is mirrored.")]
+        [Tooltip("Emission direction in degrees (0 = right, 90 = up, -90 = down). Point, TopEdge (-90 for rain), RectArea and BottomCorners shapes; the right corner is mirrored.")]
         [SerializeField] private float _direction = 90f;
         [Tooltip("Total angle in degrees around the direction in which particles are spread.")]
         [SerializeField, Range(0f, 360f)] private float _spread = 70f;

@@ -16,8 +16,6 @@ namespace MyUnityPackage.VisualEffect
     public class UIParticleBurst : MonoBehaviour
     {
         private const float RocketFadeFraction = 0.2f;
-        // Longest step a loop emits for: coming back from the background must not release seconds of particles at once.
-        private const float MaxLoopStep = 0.1f;
 
         [Tooltip("Profile used when Play is called without one.")]
         [SerializeField] private UIParticleBurstProfileSO _profile;
@@ -69,7 +67,6 @@ namespace MyUnityPackage.VisualEffect
         private readonly List<Particle> _particles = new List<Particle>();
         private readonly List<Emitter> _emitters = new List<Emitter>();
         private readonly Stack<Image> _pool = new Stack<Image>();
-        private Canvas _canvas;
 
         /// <summary>Profile used when Play is called without one.</summary>
         public UIParticleBurstProfileSO Profile
@@ -89,7 +86,6 @@ namespace MyUnityPackage.VisualEffect
 
         private void Awake()
         {
-            _canvas = GetComponentInParent<Canvas>();
             for (int i = 0; i < _prewarm; i++) Release(CreateImage());
         }
 
@@ -116,17 +112,15 @@ namespace MyUnityPackage.VisualEffect
         /// <summary>Plays a burst from a screen point. Completes when its last particle is gone.</summary>
         public Awaitable Play(Vector2 screenPoint, UIParticleBurstProfileSO profile = null, CancellationToken cancellationToken = default)
         {
-            Camera cam = _canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(Layer, screenPoint, cam, out Vector2 local);
-            return Run(local, Vector2.zero, profile, cancellationToken);
+            return Run(ScreenToLayer(screenPoint), Vector2.zero, profile, cancellationToken);
         }
 
         /// <summary>Plays a burst from a UI element: from its center, or from its rect with the RectEdge and RectArea shapes.</summary>
         public Awaitable Play(RectTransform origin, UIParticleBurstProfileSO profile = null, CancellationToken cancellationToken = default)
         {
             if (origin == null) return Run(Vector2.zero, Vector2.zero, profile, cancellationToken);
-            Vector2 center = Layer.InverseTransformPoint(origin.TransformPoint(origin.rect.center));
-            Vector2 corner = Layer.InverseTransformPoint(origin.TransformPoint(origin.rect.max));
+            Vector2 center = ToLayer(origin, origin.rect.center);
+            Vector2 corner = ToLayer(origin, origin.rect.max);
             Vector2 half = corner - center;
             return Run(center, new Vector2(Mathf.Abs(half.x), Mathf.Abs(half.y)), profile, cancellationToken);
         }
@@ -146,6 +140,26 @@ namespace MyUnityPackage.VisualEffect
         public void StopLoops()
         {
             foreach (Emitter e in _emitters) e.Looping = false;
+        }
+
+        private Vector2 ToLayer(RectTransform origin, Vector2 point)
+        {
+            Vector3 world = origin.TransformPoint(point);
+            if (RootCanvas(origin) == RootCanvas(Layer)) return Layer.InverseTransformPoint(world);
+            // Two canvases may differ in render mode, hence in world units: the screen is what they share.
+            return ScreenToLayer(RectTransformUtility.WorldToScreenPoint(UIFlyService.CanvasCamera(origin), world));
+        }
+
+        private Vector2 ScreenToLayer(Vector2 screenPoint)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(Layer, screenPoint, UIFlyService.CanvasCamera(Layer), out Vector2 local);
+            return local;
+        }
+
+        private static Canvas RootCanvas(Component element)
+        {
+            Canvas canvas = element.GetComponentInParent<Canvas>(true);
+            return canvas != null ? canvas.rootCanvas : null;
         }
 
         private async Awaitable Run(Vector2 origin, Vector2? halfSize, UIParticleBurstProfileSO profile, CancellationToken cancellationToken)
@@ -192,7 +206,9 @@ namespace MyUnityPackage.VisualEffect
 
         private void Update()
         {
-            float dt = Time.unscaledDeltaTime;
+            // Same limit as UITween: a slow frame must not skip the start of a burst, nor a return from the background
+            // release seconds of a loop at once.
+            float dt = Mathf.Min(Time.unscaledDeltaTime, UITween.MaxUnscaledStep);
             UpdateEmitters(dt);
             UpdateParticles(dt);
         }
@@ -205,7 +221,7 @@ namespace MyUnityPackage.VisualEffect
                 if (e.Rocket != null && !UpdateRocket(e, dt)) continue;
                 if (e.Looping)
                 {
-                    EmitLoop(e, Mathf.Min(dt, MaxLoopStep));
+                    EmitLoop(e, dt);
                     continue;
                 }
                 if (e.ToEmit == 0) continue;

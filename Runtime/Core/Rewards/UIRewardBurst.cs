@@ -48,7 +48,7 @@ namespace MyUnityPackage.VisualEffect
             public UIParticleBurst particles;
             [Tooltip("Particles emitted.")]
             public UIParticleBurstProfileSO profile;
-            [Tooltip("On: takes the color given to Play. Off: keeps the colors of the profile.")]
+            [Tooltip("On: takes the color given to Play. Off: keeps the colors of the profile. Two layers with a different choice need two UI Particle Burst.")]
             public bool tinted = true;
             [Tooltip("Seconds before the burst.")]
             [Min(0f)] public float delay;
@@ -110,8 +110,10 @@ namespace MyUnityPackage.VisualEffect
             }
             catch (OperationCanceledException)
             {
-                // Replaced by a newer play, which owns the lights from now on, or stopped: they are already hidden.
                 if (_cts == cts) HideLights();
+                // Replaced by a newer play, which owns the lights from now on, or stopped. The cancellation resumes this
+                // code inside that call: let it finish before the old caller goes on.
+                else await Awaitable.NextFrameAsync();
             }
             finally
             {
@@ -120,13 +122,19 @@ namespace MyUnityPackage.VisualEffect
             }
         }
 
-        /// <summary>Hides every light at once. Particles in the air finish their life.</summary>
+        /// <summary>Hides every light at once and ends the looping particles. Those in the air finish their life.</summary>
         public void Stop()
         {
             CancellationTokenSource running = _cts;
             _cts = null;
             running?.Cancel();
             HideLights();
+            foreach (ParticleLayer layer in _particles)
+            {
+                // Without a loop of its own, the burst leaves alone the one the particles may be playing (Play On Enable).
+                bool loops = layer.profile == null || layer.profile.Loop;
+                if (layer.particles != null && loops) layer.particles.StopLoops();
+            }
         }
 
         private void OnDisable() => Stop();

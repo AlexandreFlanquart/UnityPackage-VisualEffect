@@ -13,6 +13,8 @@ Shader "MyUnityPackage/UI/Shine"
         _StencilWriteMask ("Stencil Write Mask", Float) = 255
         _StencilReadMask ("Stencil Read Mask", Float) = 255
         _ColorMask ("Color Mask", Float) = 15
+
+        [Toggle(UNITY_UI_ALPHACLIP)] _UseUIAlphaClip ("Use Alpha Clip", Float) = 0
     }
 
     SubShader
@@ -51,6 +53,7 @@ Shader "MyUnityPackage/UI/Shine"
             #include "UnityCG.cginc"
             #include "UnityUI.cginc"
             #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
+            #pragma multi_compile_local _ UNITY_UI_ALPHACLIP
 
             struct appdata_t
             {
@@ -119,6 +122,11 @@ Shader "MyUnityPackage/UI/Shine"
 
                 #ifdef UNITY_UI_CLIP_RECT
                 color.a *= UnityGet2DClipping(IN.worldPosition.xy, _ClipRect);
+                #endif
+
+                // Set when the image is also a Mask: its transparent corners must not write the stencil.
+                #ifdef UNITY_UI_ALPHACLIP
+                clip(color.a - 0.001);
                 #endif
 
                 color.rgb *= color.a;

@@ -68,6 +68,13 @@ namespace MyUnityPackage.VisualEffect
             if (graphic != null) graphic.SetMaterialDirty();
         }
 
+        // An image built under a disabled canvas has no canvas yet in ModifyMesh, which does not run again on activation.
+        protected override void OnCanvasHierarchyChanged()
+        {
+            base.OnCanvasHierarchyChanged();
+            if (IsActive() && graphic != null) UIGlow.EnableChannels(graphic.canvas);
+        }
+
         /// <summary>Swaps the default UI material for the shine one, keeping the stencil of a parent Mask.</summary>
         public Material GetModifiedMaterial(Material baseMaterial)
         {
