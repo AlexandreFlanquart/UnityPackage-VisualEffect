@@ -1,0 +1,36 @@
+{
+    "name": "MyUnityPackage.VisualEffect.EditorTests",
+    "rootNamespace": "",
+    "references": [
+        "MyUnityPackage.VisualEffect",
+        "MyUnityPackage.VisualEffect.Cinemachine",
+        "MyUnityPackage.VisualEffect.Editor",
+        "MyUnityPackage.Toolkit",
+        "Unity.Cinemachine",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.cinemachine",
+            "expression": "3.0.0",
+            "define": "MUP_CINEMACHINE"
+        }
+    ],
+    "noEngineReferences": false
+}

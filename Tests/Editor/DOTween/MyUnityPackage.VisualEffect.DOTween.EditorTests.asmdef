@@ -1,0 +1,29 @@
+{
+    "name": "MyUnityPackage.VisualEffect.DOTween.EditorTests",
+    "rootNamespace": "",
+    "references": [
+        "MyUnityPackage.VisualEffect",
+        "MyUnityPackage.VisualEffect.DOTween",
+        "MyUnityPackage.VisualEffect.EditorTests",
+        "UnityEngine.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "DOTween.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "DOTWEEN"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
