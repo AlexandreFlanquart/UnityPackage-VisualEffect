@@ -17,6 +17,9 @@ Shader "MyUnityPackage/2D/Sprite Flash"
 
     SubShader
     {
+        // The 2D includes used below come with URP 17.3 (Unity 6000.3). Before it, the sprite is drawn by the fallback.
+        PackageRequirements { "com.unity.render-pipelines.universal": "17.3" }
+
         Tags {"Queue" = "Transparent" "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" }
 
         Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
@@ -77,4 +80,6 @@ Shader "MyUnityPackage/2D/Sprite Flash"
             ENDHLSL
         }
     }
+
+    Fallback "Sprites/Default"
 }

@@ -27,10 +27,7 @@ namespace MyUnityPackage.VisualEffect
             set => _intensity = Mathf.Clamp01(value);
         }
 
-        private void Awake()
-        {
-            _source = GetComponent<CinemachineImpulseSource>();
-        }
+        private CinemachineImpulseSource Source => _source != null ? _source : _source = GetComponent<CinemachineImpulseSource>();
 
         /// <summary>Shakes with the default force.</summary>
         public void Play() => Play(_defaultForce);
@@ -42,7 +39,7 @@ namespace MyUnityPackage.VisualEffect
             if (scaled <= 0f) return;
 
             MUPLogger.Info($"CameraShake '{name}': force {scaled:0.00}.", this, editorOnly: true);
-            _source.GenerateImpulseWithForce(scaled);
+            Source.GenerateImpulseWithForce(scaled);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

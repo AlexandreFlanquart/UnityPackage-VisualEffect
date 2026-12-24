@@ -20,6 +20,9 @@ namespace MyUnityPackage.VisualEffect
         // Overlapping hits cannot hold the freeze longer than this, or a rapid-fire weapon would lock the game.
         private const float MaxDuration = 0.2f;
 
+        // A full stop looks the same at this scale, and stays distinct from a pause (0) set by the game meanwhile.
+        private const float MinTimeScale = 0.001f;
+
         private static float _startTime;
         private static float _endTime;
         private static float _previousScale;
@@ -36,7 +39,9 @@ namespace MyUnityPackage.VisualEffect
         {
             if (duration <= 0f) return;
 
-            float now = Time.unscaledTime;
+            timeScale = Mathf.Max(timeScale, MinTimeScale);
+            // Not unscaledTime: during a physics step (OnCollisionEnter) it gives the time of the step, late on the frame.
+            float now = Time.realtimeSinceStartup;
             if (IsActive)
             {
                 // The game changed timeScale during the freeze (pause...): it owns the time now.
@@ -69,7 +74,7 @@ namespace MyUnityPackage.VisualEffect
         {
             try
             {
-                while (IsActive && Time.unscaledTime < _endTime)
+                while (IsActive && Time.realtimeSinceStartup < _endTime)
                 {
                     await Awaitable.NextFrameAsync(Application.exitCancellationToken);
                 }

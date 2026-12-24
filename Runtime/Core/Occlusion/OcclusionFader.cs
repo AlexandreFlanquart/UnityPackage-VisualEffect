@@ -42,8 +42,6 @@ namespace MyUnityPackage.VisualEffect
                 _renderers = GetComponentsInChildren<SpriteRenderer>(true);
 
             _originalColors = new Color[_renderers.Length];
-            for (int i = 0; i < _renderers.Length; i++)
-                _originalColors[i] = _renderers[i] ? _renderers[i].color : Color.white;
         }
 
         private void OnEnable()
@@ -69,6 +67,7 @@ namespace MyUnityPackage.VisualEffect
                 _fadeRoutine = null;
             }
             IsRevealed = false;
+            if (_fade <= 0f) return;
             _fade = 0f;
             ApplyFade();
         }
@@ -79,8 +78,16 @@ namespace MyUnityPackage.VisualEffect
             if (revealed == IsRevealed || !isActiveAndEnabled) return;
 
             IsRevealed = revealed;
+            if (_fade <= 0f) ReadColors();
             if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
             _fadeRoutine = StartCoroutine(FadeRoutine(revealed ? 1f : 0f, revealed ? _profile.FadeInDuration : _profile.FadeOutDuration));
+        }
+
+        // At the start of each fade: the game may tint the occluder between two of them (night, season...).
+        private void ReadColors()
+        {
+            for (int i = 0; i < _renderers.Length; i++)
+                _originalColors[i] = _renderers[i] ? _renderers[i].color : Color.white;
         }
 
         private IEnumerator FadeRoutine(float target, float duration)

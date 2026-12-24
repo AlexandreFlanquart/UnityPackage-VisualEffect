@@ -40,14 +40,19 @@ namespace MyUnityPackage.VisualEffect
         {
             if (!FlashEnabled || _flashMaterial == null || !isActiveAndEnabled) return;
 
-            _endTime = Time.unscaledTime + _duration;
+            // Not unscaledTime: during a physics step (OnCollisionEnter2D) it gives the time of the step, late on the frame.
+            _endTime = Time.realtimeSinceStartup + _duration;
             if (_flashing) return;
 
             _flashing = true;
             for (int i = 0; i < _renderers.Length; i++)
             {
+                _originalMaterials[i] = null;
                 if (_renderers[i] == null) continue;
-                _originalMaterials[i] = _renderers[i].sharedMaterial;
+                // Already flashing through another SpriteFlash: that one gives the material back.
+                Material current = _renderers[i].sharedMaterial;
+                if (current != null && current.shader == _flashMaterial.shader) continue;
+                _originalMaterials[i] = current;
                 _renderers[i].sharedMaterial = _flashMaterial;
             }
             _ = WaitForEnd(destroyCancellationToken);
@@ -57,7 +62,7 @@ namespace MyUnityPackage.VisualEffect
         {
             try
             {
-                while (_flashing && Time.unscaledTime < _endTime)
+                while (_flashing && Time.realtimeSinceStartup < _endTime)
                 {
                     await Awaitable.NextFrameAsync(cancellationToken);
                 }
@@ -77,7 +82,12 @@ namespace MyUnityPackage.VisualEffect
             _flashing = false;
             for (int i = 0; i < _renderers.Length; i++)
             {
-                if (_renderers[i] != null) _renderers[i].sharedMaterial = _originalMaterials[i];
+                if (_originalMaterials[i] == null || _renderers[i] == null) continue;
+                // A material set by the game during the flash (dissolve...) stays. Compared by shader: reading
+                // renderer.material during the flash replaces the flash material with a copy of it.
+                Material current = _renderers[i].sharedMaterial;
+                if (current == null || current.shader != _flashMaterial.shader) continue;
+                _renderers[i].sharedMaterial = _originalMaterials[i];
             }
         }
 

@@ -25,6 +25,9 @@ Shader "MyUnityPackage/2D/Sprite Occlusion Reveal"
 
     SubShader
     {
+        // The 2D includes used below come with URP 17.3 (Unity 6000.3). Before it, the sprite is drawn by the fallback.
+        PackageRequirements { "com.unity.render-pipelines.universal": "17.3" }
+
         Tags {"Queue" = "Transparent" "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" }
 
         Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
@@ -37,7 +40,7 @@ Shader "MyUnityPackage/2D/Sprite Occlusion Reveal"
 
             HLSLPROGRAM
             #include "Packages/com.unity.render-pipelines.universal/Shaders/2D/Include/Core2D.hlsl"
-            #include "Packages/com.myunitypackage.visualeffect/Runtime/URP2D/Shaders/OcclusionReveal.hlsl"
+            #include "OcclusionReveal.hlsl"
 
             #pragma vertex LitVertex
             #pragma fragment LitFragment
@@ -101,7 +104,6 @@ Shader "MyUnityPackage/2D/Sprite Occlusion Reveal"
 
             HLSLPROGRAM
             #include "Packages/com.unity.render-pipelines.universal/Shaders/2D/Include/Core2D.hlsl"
-            #include "Packages/com.myunitypackage.visualeffect/Runtime/URP2D/Shaders/OcclusionReveal.hlsl"
 
             #pragma vertex NormalsRenderingVertex
             #pragma fragment NormalsRenderingFragment
@@ -158,7 +160,7 @@ Shader "MyUnityPackage/2D/Sprite Occlusion Reveal"
 
             HLSLPROGRAM
             #include "Packages/com.unity.render-pipelines.universal/Shaders/2D/Include/Core2D.hlsl"
-            #include "Packages/com.myunitypackage.visualeffect/Runtime/URP2D/Shaders/OcclusionReveal.hlsl"
+            #include "OcclusionReveal.hlsl"
 
             #pragma vertex UnlitVertex
             #pragma fragment UnlitFragment
@@ -212,4 +214,6 @@ Shader "MyUnityPackage/2D/Sprite Occlusion Reveal"
             ENDHLSL
         }
     }
+
+    Fallback "Sprites/Default"
 }
