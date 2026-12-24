@@ -1,6 +1,6 @@
 {
   "name": "com.myunitypackage.visualeffect",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "displayName": "UnityPackage-VisualEffect",
   "description": "Unified visual effects library (UI, 2D, 3D): ScriptableObject presets with an awaitable API, ambient effects, UI patch reveal, optional DOTween and FEEL modules.",
   "unity": "6000.0",
@@ -16,8 +16,10 @@
   "samples": [
     {
       "displayName": "SampleScene",
-      "description": "Example usage",
+      "description": "Six scenes: panels, rewards, particles, interactions. They need the Input System.",
       "path": "Samples~"
     }
-  ]
+  ],
+  "documentationUrl": "https://github.com/AlexandreFlanquart/UnityPackage-VisualEffect/tree/main/Docs",
+  "changelogUrl": "https://github.com/AlexandreFlanquart/UnityPackage-VisualEffect/blob/main/CHANGELOG.md"
 }
