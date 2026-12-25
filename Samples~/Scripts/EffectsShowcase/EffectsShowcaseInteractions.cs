@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MyUnityPackage.Toolkit;
 using MyUnityPackage.VisualEffect;
@@ -8,10 +9,11 @@ using UnityEngine.UI;
 
 /// <summary>
 /// "Interactions" tab of the showcase: drag and drop into a slot (UIDragFeedback + UIPunchEffect),
-/// a wiggling grimoire button (AttentionWiggle) and the idle camera drift (IdleCameraDrift).
+/// a wiggling grimoire button (AttentionWiggle), a 3-2-1 (UICountdown) and the idle camera drift (IdleCameraDrift).
 /// </summary>
 public class EffectsShowcaseInteractions : MonoBehaviour
 {
+    private const int CountdownStart = 3;
     private const string CameraLabelFormat = "Caméra : immobile depuis {{0:1}} s - style {0}";
 
     [Header("Tabs")]
@@ -39,6 +41,12 @@ public class EffectsShowcaseInteractions : MonoBehaviour
     [SerializeField] private AttentionWiggle _wiggle;
     [Tooltip("Restarts the wiggle after a click stopped it.")]
     [SerializeField] private Button _restartWiggleButton;
+
+    [Header("Countdown")]
+    [Tooltip("Big 3-2-1 above the panels.")]
+    [SerializeField] private UICountdown _countdown;
+    [Tooltip("Starts the countdown, or starts it over.")]
+    [SerializeField] private Button _countdownButton;
 
     [Header("Idle camera")]
     [Tooltip("One drift per style on the camera; only the selected one is enabled.")]
@@ -69,6 +77,7 @@ public class EffectsShowcaseInteractions : MonoBehaviour
         _interactionsTabButton.onClick.AddListener(ShowInteractions);
         _resetPuzzleButton.onClick.AddListener(ResetPuzzle);
         _restartWiggleButton.onClick.AddListener(RestartWiggle);
+        _countdownButton.onClick.AddListener(StartCountdown);
         _nudgeButton.onClick.AddListener(NudgePlayer);
         for (int i = 0; i < _styleButtons.Count; i++)
         {
@@ -87,6 +96,7 @@ public class EffectsShowcaseInteractions : MonoBehaviour
         if (_interactionsTabButton != null) _interactionsTabButton.onClick.RemoveListener(ShowInteractions);
         if (_resetPuzzleButton != null) _resetPuzzleButton.onClick.RemoveListener(ResetPuzzle);
         if (_restartWiggleButton != null) _restartWiggleButton.onClick.RemoveListener(RestartWiggle);
+        if (_countdownButton != null) _countdownButton.onClick.RemoveListener(StartCountdown);
         if (_nudgeButton != null) _nudgeButton.onClick.RemoveListener(NudgePlayer);
         for (int i = 0; i < _styleButtons.Count; i++)
         {
@@ -141,6 +151,21 @@ public class EffectsShowcaseInteractions : MonoBehaviour
     {
         _wiggle.enabled = false;
         _wiggle.enabled = true;
+    }
+
+    /// <summary>Counts 3-2-1, then "starts the round": here, the grimoire wiggles once.</summary>
+    public async void StartCountdown()
+    {
+        try
+        {
+            await _countdown.Play(CountdownStart);
+        }
+        catch (OperationCanceledException)
+        {
+            // Started over, or the tab was closed: no round.
+            return;
+        }
+        _wiggle.Play();
     }
 
     /// <summary>Moves the player one step, alternating sides.</summary>
