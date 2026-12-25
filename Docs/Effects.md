@@ -142,15 +142,31 @@ d'enchaîner. Le jeton annulé lève `OperationCanceledException`, pour les deux
 | `UIDragFeedback` | l'élément tenu grossit et s'incline, puis glisse jusqu'à sa place | à poser à côté du script de glisser, puis `SettleFrom(position)` au lâcher |
 | `UIDropFeedback` | case de dépôt : éclairée, survolée, acceptée, refusée | `SetCandidate(bool)`, `Accept()`, `Reject()` |
 | `UITextReveal` | texte qui apparaît par lettre ou par mot | `Show("…")`, `await ShowAsync("…", ct)`, `Skip()` |
-| `AttentionWiggle` | petit rappel périodique pour attirer l'œil | automatique |
+| `AttentionWiggle` | petit rappel périodique pour attirer l'œil, ou une secousse à la demande (mauvaise réponse) | automatique ; `Play()` pour une seule secousse, avec `Repeat` décoché si rien ne doit se répéter |
+| `UICountdown` | « 3, 2, 1 » avant une manche ; un son par chiffre avec `On Step` | `await Play(3, ct)`, `Stop()` |
 | `UICountUpText` | compteur qui défile ; un nouvel appel remplace le décompte en cours | `CountTo(from, to)`, `SetValue(value)` |
 | `UIRevealSequence` | étoiles ou médailles révélées une à une | `Play(earned)`, `SpeedUp()`, `Skip()` |
 | `UIFlyService` + `UIFlyTarget` | icônes qui volent vers le HUD ; se termine à l'arrivée de la dernière | `Fly(...)` |
 | `UIParticleBurst` | confettis, étoiles, feux d'artifice en `Image` réutilisées | `Play(...)` |
 | `IdleCameraDrift` | légère dérive de la caméra au repos | automatique |
 
-`UIButtonClickEffect`, `UIPunchEffect`, `UIFlyTarget`, `UICountUpText` et `AttentionWiggle` peuvent être posés sur le même objet :
-ils partagent son échelle de repos. Un autre effet d'échelle (`UIDragFeedback`, preset *Scale*) va sur un objet enfant.
+`UIButtonClickEffect`, `UIPunchEffect`, `UIFlyTarget`, `UICountUpText`, `UICountdown`, `UIDropFeedback` et `AttentionWiggle` peuvent
+être posés sur le même objet : ils partagent son échelle de repos. Un autre effet d'échelle (`UIDragFeedback`, preset *Scale*) va sur un objet enfant.
+
+**`AttentionWiggle.Play()` sur le clic du même bouton** : décocher `Repeat` ou `Stop On Click`, sinon ce clic arrête aussitôt la secousse.
+
+**`UICountdown`** se pose sur le TextMeshPro du compte à rebours, qu'il affiche et masque lui-même. Contrairement aux autres composants,
+`Play` ne se termine normalement que si le compte arrive au bout. `Stop()`, un nouveau `Play`, une désactivation ou le jeton lèvent
+`OperationCanceledException` : la manche ne démarre pas si le joueur est parti.
+
+```csharp
+try { await _countdown.Play(3, destroyCancellationToken); }
+catch (OperationCanceledException) { return; }
+StartRound();
+```
+
+Dans une coroutine, `yield return _countdown.Play(3);` marche aussi : arrêter la coroutine **avant** d'appeler `Stop()`, sinon
+l'exception s'affiche dans la Console.
 
 `UITween.Run` est la brique commune, sans DOTween. En temps non mis à l'échelle, une image lente (ouverture d'un écran lourd)
 **retarde** l'animation au lieu de la faire sauter : une image avance de 0,05 s au plus. Les particules suivent la même règle.
