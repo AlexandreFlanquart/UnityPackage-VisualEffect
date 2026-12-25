@@ -8,7 +8,7 @@ namespace MyUnityPackage.VisualEffect
     /// <summary>
     /// Draws the eye to an element by wiggling it briefly at a regular interval while it is enabled
     /// (e.g. a button the player should notice). Optionally stops for good once its Button is clicked;
-    /// re-enabling the object starts it again.
+    /// re-enabling the object starts it again. <see cref="Play"/> wiggles once on demand (e.g. a wrong answer).
     /// </summary>
     public class AttentionWiggle : MonoBehaviour
     {
@@ -33,10 +33,13 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("Buzz: number of left-right shakes in one wiggle.")]
         [SerializeField] private float _buzzShakes = 9f;
 
-        [Tooltip("Seconds before the first wiggle after the object is enabled.")]
+        [Tooltip("On: wiggles at a regular interval. Off: only when Play is called.")]
+        [SerializeField] private bool _repeat = true;
+
+        [Tooltip("Repeat: seconds before the first wiggle after the object is enabled.")]
         [SerializeField] private float _initialDelay = 3f;
 
-        [Tooltip("Seconds between the start of two wiggles.")]
+        [Tooltip("Repeat: seconds between the start of two wiggles.")]
         [SerializeField] private float _interval = 6f;
 
         [Tooltip("Seconds one wiggle lasts.")]
@@ -51,12 +54,13 @@ namespace MyUnityPackage.VisualEffect
         [Tooltip("Scale pop at the start of a wiggle, fading out with it (0.08 = 8% bigger).")]
         [SerializeField] private float _pop = 0.08f;
 
-        [Tooltip("Stop wiggling once the Button on this object (or the target) is clicked.")]
+        [Tooltip("Repeat: stop wiggling once the Button on this object (or the target) is clicked.")]
         [SerializeField] private bool _stopOnClick = true;
 
         private RestScale _restScale;
         private Quaternion _restRotation;
         private Vector3 _restPosition;
+        private bool _repeating;
         private bool _wiggling;
         private Button _button;
         private CancellationTokenSource _cts;
@@ -71,12 +75,10 @@ namespace MyUnityPackage.VisualEffect
 
         private void OnEnable()
         {
-            if (_stopOnClick && _button != null) _button.onClick.AddListener(Stop);
+            if (_repeat && _stopOnClick && _button != null) _button.onClick.AddListener(Stop);
             _restScale = RestScale.Share(Target);
-            _restRotation = Target.localRotation;
 
-            _cts = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
-            _ = Loop(_cts.Token);
+            if (_repeat) Begin(false, true);
         }
 
         private void OnDisable()
@@ -86,9 +88,21 @@ namespace MyUnityPackage.VisualEffect
             _restScale.Release();
         }
 
-        /// <summary>Stops wiggling until the object is enabled again.</summary>
+        /// <summary>
+        /// Wiggles once now, from the start if a wiggle is running. With Repeat, the next one comes after a full interval.
+        /// </summary>
+        public void Play()
+        {
+            if (!isActiveAndEnabled) return;
+            bool repeating = _repeating;
+            Stop();
+            Begin(true, repeating);
+        }
+
+        /// <summary>Stops wiggling until the object is enabled again, or <see cref="Play"/> is called.</summary>
         public void Stop()
         {
+            _repeating = false;
             if (_cts == null) return;
             _cts.Cancel();
             _cts.Dispose();
@@ -100,15 +114,23 @@ namespace MyUnityPackage.VisualEffect
             else Target.localRotation = _restRotation;
         }
 
-        private async Awaitable Loop(CancellationToken token)
+        private void Begin(bool now, bool repeat)
+        {
+            _repeating = repeat;
+            _cts = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+            _ = Run(now, repeat, _cts.Token);
+        }
+
+        private async Awaitable Run(bool now, bool repeat, CancellationToken token)
         {
             try
             {
-                await Wait(_initialDelay, token);
-                while (!token.IsCancellationRequested)
+                if (!now) await Wait(_initialDelay, token);
+                await Wiggle(token);
+                while (repeat)
                 {
-                    await Wiggle(token);
                     await Wait(_interval - _duration, token);
+                    await Wiggle(token);
                 }
             }
             catch (OperationCanceledException)
@@ -131,8 +153,9 @@ namespace MyUnityPackage.VisualEffect
 
         private async Awaitable Wiggle(CancellationToken token)
         {
-            // Read at each wiggle: a layout places the element after its activation.
+            // Read at each wiggle: a layout, or the game, places the element after its activation.
             _restPosition = Target.localPosition;
+            _restRotation = Target.localRotation;
             _wiggling = true;
             await UITween.Run(_duration, t =>
             {

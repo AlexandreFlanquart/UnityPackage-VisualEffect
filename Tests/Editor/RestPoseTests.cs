@@ -168,6 +168,56 @@ namespace MyUnityPackage.VisualEffect.Tests
         }
 
         [Test]
+        public void Wiggle_WithoutRepeat_WaitsForPlay()
+        {
+            var wiggle = Create<AttentionWiggle>();
+            Set(wiggle, "_repeat", false);
+            Send(wiggle, "OnEnable");
+            Assert.IsNull(Get<CancellationTokenSource>(wiggle, "_cts"));
+
+            wiggle.Play();
+            Assert.AreNotEqual(Vector3.one, wiggle.transform.localScale);
+            wiggle.Stop();
+
+            Assert.AreEqual(Vector3.one, wiggle.transform.localScale);
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, true)]
+        public void Wiggle_Played_GoesOnRepeatingOnlyIfItWas(bool repeat, bool expected)
+        {
+            var wiggle = Create<AttentionWiggle>();
+            Set(wiggle, "_repeat", repeat);
+            Send(wiggle, "OnEnable");
+
+            wiggle.Play();
+
+            Assert.AreEqual(expected, Get<bool>(wiggle, "_repeating"));
+            wiggle.Stop();
+            wiggle.Play();
+            Assert.IsFalse(Get<bool>(wiggle, "_repeating"), "a stopped wiggle must not repeat again");
+            wiggle.Stop();
+        }
+
+        [Test]
+        public void Drop_AcceptedDuringAnotherScaleEffect_KeepsItsScale()
+        {
+            UIButtonClickEffect click = CreateInstantClick();
+            Enable(click);
+            var drop = click.gameObject.AddComponent<UIDropFeedback>();
+            click.OnPointerDown(null);
+            Send(click, "Update");
+
+            drop.Accept();
+            click.OnPointerUp(null);
+            Send(click, "Update");
+            // Still settling when the button is back at rest.
+            Send(drop, "OnDisable");
+
+            Assert.AreEqual(Vector3.one, drop.transform.localScale);
+        }
+
+        [Test]
         public void Wiggle_MovedAfterItsActivation_KeepsItsPlace()
         {
             var wiggle = Create<AttentionWiggle>();
@@ -177,6 +227,22 @@ namespace MyUnityPackage.VisualEffect.Tests
             wiggle.Stop();
 
             Assert.AreEqual(PlaceB, wiggle.transform.localPosition);
+        }
+
+        [Test]
+        public void Wiggle_RotatedAfterItsActivation_KeepsItsRotation()
+        {
+            var wiggle = Create<AttentionWiggle>();
+            Set(wiggle, "_repeat", false);
+            Set(wiggle, "_style", AttentionWiggle.WiggleStyle.Rotate);
+            Send(wiggle, "OnEnable");
+            Quaternion quarterTurn = Quaternion.Euler(0f, 0f, 90f);
+            wiggle.transform.localRotation = quarterTurn;
+
+            wiggle.Play();
+            wiggle.Stop();
+
+            Assert.Less(Quaternion.Angle(quarterTurn, wiggle.transform.localRotation), 0.1f);
         }
 
         [Test]

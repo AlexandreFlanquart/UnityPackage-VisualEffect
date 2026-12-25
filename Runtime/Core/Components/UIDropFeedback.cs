@@ -52,7 +52,7 @@ namespace MyUnityPackage.VisualEffect
         private bool _hovered;
         private bool _captured;
         private bool _shaking;
-        private Vector3 _restScale;
+        private RestScale _restScale;
         private Vector3 _restPosition;
         private float _scale = 1f;
         private float _intensity;
@@ -116,7 +116,7 @@ namespace MyUnityPackage.VisualEffect
             if (!_captured)
             {
                 _captured = true;
-                _restScale = Target.localScale;
+                _restScale = RestScale.Share(Target);
             }
             _restPosition = Target.localPosition;
 
@@ -133,13 +133,13 @@ namespace MyUnityPackage.VisualEffect
                 {
                     SetLight(Mathf.Lerp(fromIntensity, toIntensity, t));
                     _scale = Mathf.LerpUnclamped(fromScale, toScale, UITween.Evaluate(ease, t));
-                    Target.localScale = _restScale * _scale;
+                    _restScale.Apply(_scale);
                     if (shake > 0f)
                         Target.localPosition = _restPosition + Vector3.right * (shake * (1f - t) * Mathf.Sin(2f * Mathf.PI * _shakes * t));
                 }, EaseType.Linear, cancellationToken: cts.Token);
                 _shaking = false;
                 // At rest, the scale belongs to the game again.
-                if (Mathf.Approximately(toScale, 1f)) _captured = false;
+                if (Mathf.Approximately(toScale, 1f)) ReleaseScale();
             }
             catch (OperationCanceledException)
             {
@@ -158,6 +158,12 @@ namespace MyUnityPackage.VisualEffect
             _shaking = false;
         }
 
+        private void ReleaseScale()
+        {
+            _captured = false;
+            _restScale.Release();
+        }
+
         private void SetLight(float intensity)
         {
             _intensity = intensity;
@@ -170,8 +176,11 @@ namespace MyUnityPackage.VisualEffect
         {
             _cts?.Cancel();
             RestorePosition();
-            if (_captured) Target.localScale = _restScale;
-            _captured = false;
+            if (_captured)
+            {
+                _restScale.Apply(1f);
+                ReleaseScale();
+            }
             _candidate = false;
             _hovered = false;
             _scale = 1f;
