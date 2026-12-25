@@ -1,3 +1,14 @@
+## [1.0.2] - 2026-12-25
+
+### Ajouté
+- `UICountdown` : « 3, 2, 1 » animé sur un texte TextMeshPro. `await Play(3, ct)` ne se termine normalement que si le compte arrive au bout ; `On Step` / `Step` donne chaque chiffre, pour le son. Suit la pause du jeu, sauf si `Ignore Time Scale` est coché.
+- `AttentionWiggle.Play()` : une seule secousse à la demande, par exemple pour une mauvaise réponse. La case `Repeat`, cochée par défaut, garde le rappel périodique.
+- Sample `EffectsShowcase` : bouton « 3 - 2 - 1 » dans l'onglet Interactions.
+
+### Corrigé
+- `UIDropFeedback` partage l'échelle de repos de l'objet : une case qui est aussi la cible d'un `UIFlyTarget`, ou qui porte un effet de clic, ne reste plus agrandie.
+- `AttentionWiggle` : un élément tourné après son activation garde sa rotation. Avant, une secousse en rotation le ramenait à celle de l'activation.
+
 ## [1.0.1] - 2026-12-24
 
 ⚠️ Breaking:
